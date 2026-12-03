@@ -16,10 +16,11 @@ else
         </div>
         @if (Traits.Count > 0)
         {
+            @* le caratteristiche della famiglia (Serif, Mono, Variable…): Chip piccoli di Blazor Blueprint, azzurri con il bordo blu *@
             <div class="traits">
                 @foreach (var t in Traits)
                 {
-                    <span class="tag">@t</span>
+                    <BbChip Variant="ChipVariant.Outline" Size="ChipSize.Small" Class="trait-chip">@t</BbChip>
                 }
             </div>
         }
@@ -54,7 +55,7 @@ else
             <div class="fam-grid" style="@GridStyle">
                 @foreach (var st in v.Styles)
                 {
-                    <FamilyCard @key="st.Id" Family="Current" Style="st" Note="@CardNote(st)" AaShare="AaShare" OpensStyle="true" />
+                    <FamilyCard @key="st.Id" Family="Current" Style="st" Note="@CardNote(st)" AaShare="AaShare" OpensStyle="true" StyleTitle="@TitleOf(v, st)" />
                 }
             </div>
         }
@@ -64,7 +65,7 @@ else
             <div class="catalog-list" style="@CatalogView.ListStyle(Lib.Size)">
                 @foreach (var st in v.Styles)
                 {
-                    <SpecimenRow @key="st.Id" Style="st" Family="@Current.Name" Title="@st.Label" Extra="@WeightNote(st)" AnimateWeight="true" HideAuthor="true" HideYear="true" />
+                    <SpecimenRow @key="st.Id" Style="st" Family="@Current.Name" Title="@TitleOf(v, st)" Extra="@WeightNote(st)" AnimateWeight="true" HideAuthor="true" HideYear="true" />
                 }
             </div>
         }

@@ -18,7 +18,7 @@ bfontb.com/
 │   │   ├── StyleNames.cs      peso, corsivo, nome dello stile, famiglia e larghezza
 │   │   ├── FamilyOrganizer.cs famiglie dalle cartelle o dall'analisi, superfamiglie, doppioni
 │   │   ├── FontLibrary.cs     stato dell'app e preferenze
-│   │   ├── FontLoader.cs      caricamento pigro dei font (6 alla volta)
+│   │   ├── FontLoader.cs      caricamento pigro dei font (6 alla volta) e tetto alla memoria che occupano
 │   │   ├── AnalysisRunner.cs  analisi della cartella con avanzamento e stop
 │   │   ├── AnalysisCache.cs   memoria dell'analisi nel browser
 │   │   ├── BrowserBridge.cs   chiamate verso il ponte JavaScript
@@ -34,7 +34,8 @@ bfontb.com/
 │   └── Parts/                 riga di prova, crediti, percorso, griglia dei caratteri, famiglia nella proposta…
 └── wwwroot/                   file statici pubblicati così come sono
     ├── index.html
-    ├── css/                   tokens, layout, specimens, style-page, prep
+    ├── css/                   tokens, layout, specimens, style-page, prep; bb-setup per i componenti Blazor Blueprint
+    ├── img/browsers/          loghi dei browser per la presentazione (SVG di browser-logos)
     └── js/bfontb.js           ponte minimo verso le API del browser
 ```
 
@@ -85,11 +86,33 @@ workload `wasm-tools` (`dotnet workload install wasm-tools`).
 
 ## Icone
 
-Tutte le icone del progetto sono di [Phosphor](https://phosphoricons.com), peso regular (la stella piena usa il peso fill).
-I tracciati sono in `CSharp/Ui/Icons.cs`, copiati dal pacchetto ufficiale `@phosphor-icons/core`; si usano con il componente `<Icon Name="…" />`.
+Le icone sono [Material Symbols](https://github.com/google/material-design-icons) di Google (licenza Apache 2.0),
+stile Outlined, spessore 200; i loghi dei social, che Material non ha, sono [Phosphor](https://phosphoricons.com) (licenza MIT), peso regular.
+I tracciati sono in `CSharp/Ui/Icons.cs`, copiati dai file ufficiali (`symbols/web/…/materialsymbolsoutlined`) e da `@phosphor-icons/core`;
+si usano con il componente `<Icon Name="…" />`.
 
 ## Numeri animati
 
 I conteggi del catalogo (famiglie e stili che rispondono a filtri e ricerca) usano [NumberFlow](https://number-flow.barvian.me) di Maxwell Barvian, licenza MIT.
 La libreria è copiata in `wwwroot/js/vendor/number-flow.js` (versione 0.6.2, raccolta in un solo file con esbuild), così funziona anche senza connessione.
 Si usa con il componente `<FlowNumber Value="…" />`.
+
+## Font e dati personali
+
+Nel repository non vanno mai font: quelli usati per le prove sono quasi tutti commerciali e ridistribuirli violerebbe
+le loro licenze (`.gitignore` esclude tutti i formati di font, le cartelle di prova e i dati estratti da una libreria).
+L'app non contiene font: Inter arriva da rsms.me, i caratteri di esempio da Google Fonts.
+La chiave di Web3Forms in `FeedbackView.razor.cs` non è un segreto (dice solo a quale casella inoltrare i messaggi);
+i segreti della pubblicazione su Azure stanno nei *secrets* di GitHub, non nel codice.
+
+## Licenza
+
+Il codice è distribuito con la licenza [GNU Affero General Public License v3.0 o successiva](LICENSE) (AGPL-3.0-or-later):
+chiunque può usarlo, studiarlo, modificarlo e ridistribuirlo, ma chi pubblica online una versione modificata deve
+renderne disponibile il codice con la stessa licenza. Il nome "B(fore) Font B(ook)", il logo e il dominio bfontb.com
+non sono coperti dalla licenza. Le librerie e le risorse di terze parti mantengono le proprie licenze
+(Inter: SIL Open Font License; Material Symbols e [Blazor Blueprint](https://github.com/blazorblueprintui/ui): Apache 2.0; Phosphor e NumberFlow: MIT; .NET: MIT; i segni a mano della
+presentazione, in `wwwroot/index.html`, vengono dalla raccolta "Thin accents" di [Scribble Guru](https://www.scribbleguru.com/collection),
+con la sua licenza gratuita: si possono usare e modificare in siti e app, ma non ridistribuire come raccolta a sé;
+i loghi dei browser in `wwwroot/img/browsers` vengono da [browser-logos](https://github.com/alrra/browser-logos)
+e appartengono ai rispettivi proprietari).

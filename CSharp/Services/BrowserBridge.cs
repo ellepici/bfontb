@@ -26,8 +26,25 @@ public sealed class BrowserBridge(IJSRuntime js) : IAsyncDisposable
     public async Task InitAsync<T>(DotNetObjectReference<T> app, ElementReference input) where T : class =>
         await (await Module).InvokeVoidAsync("init", app, input);
 
-    public async Task<bool> LoadFaceAsync(int fileId, string faceName, bool keepBytes) =>
-        await (await Module).InvokeAsync<bool>("loadFace", fileId, faceName, keepBytes);
+    /// <summary>Registra il font nel browser: restituisce quanto pesa il file in byte, o -1 se il browser non lo apre.</summary>
+    public async Task<long> LoadFaceAsync(int fileId, string faceName, bool keepBytes) =>
+        await (await Module).InvokeAsync<long>("loadFace", fileId, faceName, keepBytes);
+
+    /// <summary>Toglie dal browser un font registrato con LoadFaceAsync (vedi FontLoader: la memoria ha un tetto).</summary>
+    public async Task UnloadFaceAsync(string faceName)
+    {
+        try { await (await Module).InvokeVoidAsync("unloadFace", faceName); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
+
+    /// <summary>Toglie dal browser tutti i font registrati: si apre un'altra cartella.</summary>
+    public async Task UnloadAllFacesAsync()
+    {
+        try { await (await Module).InvokeVoidAsync("unloadAllFaces"); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
 
     public async Task<byte[]> TakeBytesAsync(int fileId) =>
         await (await Module).InvokeAsync<byte[]>("takeBytes", fileId);
@@ -64,6 +81,9 @@ public sealed class BrowserBridge(IJSRuntime js) : IAsyncDisposable
     }
 
     public async Task SetThemeAsync(string theme) => await (await Module).InvokeVoidAsync("setTheme", theme);
+
+    /// <summary>Il sistema mostra lo scuro (prefers-color-scheme).</summary>
+    public async Task<bool> SystemDarkAsync() => await (await Module).InvokeAsync<bool>("systemDark");
 
     /// <summary>Porta in cima all'indice a sinistra la famiglia aperta (vedi revealFamily in bfontb.js).</summary>
     public async Task RevealFamilyAsync() => await (await Module).InvokeVoidAsync("revealFamily");

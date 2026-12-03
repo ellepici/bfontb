@@ -23,8 +23,13 @@ public sealed record InkBox(double Left, double Right, double Bottom, double Top
 /// <summary>Un gruppo di caratteri: un blocco Unicode (Latino di base…) o una funzione OpenType (Legature…).</summary>
 public sealed record GlyphGroup(string Key, string Title, string? Note, List<GlyphItem> Items);
 
-/// <summary>Le misure verticali del carattere, in unità del font.</summary>
-public sealed record GlyphMetrics(int UnitsPerEm, int Ascender, int Descender, int? CapHeight, int? XHeight);
+/// <summary>
+/// Le misure verticali del carattere, in unità del font. Ascender e Descender sono quelle per l'interlinea (hhea): danno
+/// spazio anche agli accenti sulle maiuscole, e servono per far stare tutto nel riquadro. DesignAscender e DesignDescender
+/// sono dove arrivano davvero le lettere (le aste di b d h k l, le code di p q), misurate sui glifi: sono le linee da mostrare.
+/// </summary>
+public sealed record GlyphMetrics(int UnitsPerEm, int Ascender, int Descender, int? CapHeight, int? XHeight,
+    int? DesignAscender = null, int? DesignDescender = null);
 
 /// <summary>Tutto quello che il file contiene da mostrare: caratteri codificati, forme alternative, misure.</summary>
 public sealed class GlyphSet
@@ -33,7 +38,10 @@ public sealed class GlyphSet
     public List<GlyphGroup> Blocks { get; init; } = [];
     public List<GlyphGroup> Features { get; init; } = [];
 
-    /// <summary>Glifi disegnati nel file (tabella maxp), compresi quelli raggiungibili solo con regole contestuali.</summary>
+    /// <summary>
+    /// Glifi del file che si potrebbero vedere: tutti quelli della tabella maxp, compresi quelli raggiungibili solo con regole
+    /// contestuali, meno .notdef e i glifi dei soli caratteri invisibili (spazi, controllo, formato).
+    /// </summary>
     public int TotalGlyphs { get; init; }
 
     /// <summary>Quanti glifi diversi del file si vedono qui (codificati o come forme alternative).</summary>

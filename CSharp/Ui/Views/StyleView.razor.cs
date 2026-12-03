@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Components;
 namespace Bfontb.Ui.Views;
 
 /// <summary>La pagina di uno stile: tutti i caratteri del file, la prova a vari corpi e, a richiesta, i crediti.</summary>
-public partial class StyleView
+public partial class StyleView : IDisposable
 {
     [Inject] private FontLibrary Lib { get; set; } = default!;
     [Inject] private FontLoader Loader { get; set; } = default!;
@@ -27,12 +27,7 @@ public partial class StyleView
         "and watch how spacing and contrast change.";
 
     private Tab tab = Tab.Glyphs;
-    private bool showCredits;
-
-    private void ToggleCredits() => showCredits = !showCredits;
-
-    // Esc chiude i crediti, come le altre tendine
-    private void OnCredKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) { if (e.Key == "Escape") showCredits = false; }
+    private bool showCredits;   // le informazioni del font (icona info accanto al nome) aperte
     private FontLibrary.StyleRef? Ref;
     private FontStyle? loadedFor;
     private GlyphSet? Set;
@@ -50,6 +45,7 @@ public partial class StyleView
         if (ReferenceEquals(loadedFor, st) && (Set is not null || st.IsDemo || !Lib.Connected)) return;
         loadedFor = st;
         Set = null;
+        SyncHolds();
         if (st.IsDemo || !Lib.Connected) return;
 
         var face = Loader.EnsureAsync(st, FontLoader.Asked, full: true);
@@ -62,7 +58,7 @@ public partial class StyleView
     }
 
     private static IEnumerable<FontStyle> Sorted(IEnumerable<FontStyle> list) =>
-        list.OrderBy(s => s.Weight).ThenBy(s => s.Italic).ThenBy(s => s.FileName, StringComparer.Ordinal);
+        list.OrderBy(s => s.Weight).ThenBy(s => s.Italic).ThenBy(s => Path.GetFileNameWithoutExtension(s.FileName), StringComparer.Ordinal);
 
     /// <summary>Varianti della famiglia e stili della variante, nello stesso ordine della pagina della famiglia.</summary>
     private void Neighbours(FontLibrary.StyleRef r)
@@ -102,7 +98,8 @@ public partial class StyleView
     private bool Drawable(FontStyle s) => s.IsDemo || s.Status == LoadStatus.Ready;
 
 
-    private static string FileLine(FontStyle s) => s.FileName + (s.Size > 0 ? " · " + Fmt.Kb(s.Size) : "");
+    /// <summary>Il peso del file, per le informazioni del font (null se non si conosce).</summary>
+    private static string? FileSize(FontStyle s) => s.Size > 0 ? Fmt.Kb(s.Size) : null;
 
     // l'ultimo stile di cui si sono letti i caratteri: si continua a mostrarlo mentre si legge il successivo
     private GlyphSet? lastSet;
@@ -117,7 +114,26 @@ public partial class StyleView
 
     protected override void OnAfterRender(bool firstRender)
     {
-        if (Ready) { lastSet = Set; lastStyle = Ref!.Style; }
+        if (Ready) { lastSet = Set; lastStyle = Ref!.Style; SyncHolds(); }
+    }
+
+    // Gli stili che la pagina mostra (quello aperto e, mentre si legge, quello di prima): finché li tiene,
+    // i loro font non si tolgono dalla memoria (vedi FontLoader.Hold)
+    private readonly List<FontStyle> holds = [];
+
+    private void SyncHolds()
+    {
+        var wanted = new[] { loadedFor, lastStyle }.Where(s => s is not null).Select(s => s!).Distinct().ToList();
+        foreach (var s in wanted.Where(s => !holds.Contains(s))) Loader.Hold(s);
+        foreach (var s in holds.Where(s => !wanted.Contains(s))) Loader.Release(s);
+        holds.Clear();
+        holds.AddRange(wanted);
+    }
+
+    public void Dispose()
+    {
+        foreach (var s in holds) Loader.Release(s);
+        holds.Clear();
     }
 
     private string StyleAt(FontStyle s, int size) =>

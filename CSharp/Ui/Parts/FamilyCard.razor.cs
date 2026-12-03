@@ -33,8 +33,13 @@ public partial class FamilyCard
     /// <summary>Nel catalogo, mentre si cerca: il nome della variante al posto di quello della famiglia.</summary>
     [Parameter] public string? Title { get; set; }
 
+    /// <summary>Nella pagina della famiglia: il nome dello stile, distinto da quello degli altri (null: quello dello stile).</summary>
+    [Parameter] public string? StyleTitle { get; set; }
+
     /// <summary>La sezione della variante nella pagina della famiglia, dove porta il clic.</summary>
     [Parameter] public string? Anchor { get; set; }
+    /// <summary>Nel catalogo: la lettera della famiglia, per accendere l'alfabeto a sinistra mentre si scorre.</summary>
+    [Parameter] public string? Letter { get; set; }
 
     /// <summary>Nel catalogo: gli stili della variante tra cui passare con le maniglie (dal più leggero), come la tendina dell'elenco.</summary>
     [Parameter] public IReadOnlyList<DropdownOption>? StyleOptions { get; set; }
@@ -67,13 +72,16 @@ public partial class FamilyCard
     }
 
     private string TitleText => OpensStyle
-        ? $"Open the style page: {Style.Label}{FormatPart}"
+        ? $"Open the style page: {StyleTitle ?? Style.Label}{FormatPart}"
         : $"{Title ?? Family.Name} — {Style.Label}{FormatPart}{(StyleOptions is { Count: > 1 } ? $" · {Note}" : "")}";
 
     // il formato del file (OTF, TTF…) al posto del suo nome
     private string FormatPart => Style.Format.Length > 0 ? $" · {Style.Format}" : "";
 
     protected override FontStyle LazyStyle => Style;
+
+    // un file che il browser non apre: lo dice in grigio, al posto di «Aa» (nelle righe c'è la frase intera, SpecimenRow.ErrorText)
+    private string AaText => Style.Status == LoadStatus.Error ? "Can’t open" : "Aa";
 
     private string AaStyle => Style.Status == LoadStatus.Error
         ? ""

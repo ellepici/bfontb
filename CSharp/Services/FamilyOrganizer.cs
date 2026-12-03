@@ -196,7 +196,102 @@ public static class FamilyOrganizer
             seen[key] = r.File.Path;
             p.ByPath[r.File.Path] = new Placement(madre, variant, false, r.Madre, r.Variant, r.Guessed);
         }
+        // come nel catalogo (Build): le varianti che mescolano due serie di file con gli stessi stili si dividono
+        var info = recs.ToDictionary(r => r.File.Path, r => r);
+        foreach (var g in p.ByPath.Where(kv => !kv.Value.Duplicate).GroupBy(kv => (kv.Value.Madre, kv.Value.Variant)).ToList())
+        {
+            var paths = g.Select(kv => kv.Key).ToList();
+            if (SplitMixed(g.Key.Variant, paths, path => info[path].File.FileName, path => Names(info[path].Info, info[path].File.FileName).Label) is not { } moved) continue;
+            foreach (var path in paths) p.ByPath[path] = p.ByPath[path] with { Variant = moved[path] };
+        }
         return p;
+    }
+
+    // la parte del nome del file che dice la famiglia: quella prima del primo trattino ("TabacG1-Medium" → "TabacG1")
+    private static readonly System.Text.RegularExpressions.Regex StemRe = new(@"^([^-_]+)[-_]");
+    // dove si divide in parole: spazi, minuscola→maiuscola ("TabacG1" → Tabac G1), sigla→parola ("ABCProphet" → ABC Prophet)
+    private static readonly System.Text.RegularExpressions.Regex StemWordRe = new(@"\s+|(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[0-9])(?=[A-Za-z])");
+
+    /// <summary>
+    /// Una variante che mescola due serie di file con nomi diversi, che hanno gli stessi stili: "TabacG1-Bold" e
+    /// "TabacG2-Bold" nella cartella "Tabac", "ABCProphet-Thin" e "ProphetTrial-Thin" (due edizioni) in "ABC Prophet".
+    /// Nella tendina sarebbero due "Bold" e due "Thin": si divide la variante, una serie per variante. Si chiama come la
+    /// variante più quello che la serie aggiunge ("Tabac G1"); la serie che non aggiunge nulla ha il nome della variante,
+    /// quella che ne ha meno parole il suo ("Prophet"). Restituisce la nuova variante di ogni stile, o null se non serve.
+    /// Le serie si riconoscono dalla parte del nome del file prima del primo trattino: se un file non ce l'ha, non si divide.
+    /// </summary>
+    public static Dictionary<T, string>? SplitMixed<T>(string variant, IReadOnlyList<T> styles, Func<T, string> fileName, Func<T, string> label) where T : notnull
+    {
+        if (variant == "Web" || styles.Count < 3) return null;
+        var stems = new Dictionary<T, string[]>();
+        foreach (var s in styles)
+        {
+            var m = StemRe.Match(Path.GetFileNameWithoutExtension(fileName(s)));
+            if (!m.Success) return null;
+            stems[s] = StemWordRe.Split(m.Groups[1].Value).Where(w => w.Length > 0 && Key(w).Length > 0).ToArray();
+        }
+        var groups = styles.GroupBy(s => string.Join(' ', stems[s].Select(Key))).ToList();
+        if (groups.Count < 2) return null;
+        // "GT-America-Compressed-Light", "TRY_Vesterbro-Regular": prima del trattino c'è solo una sigla, non la serie
+        if (groups.Any(g => g.Key.Replace(" ", "").Length <= 3)) return null;
+        // serve solo se due serie hanno uno stile con lo stesso nome, nello stesso formato
+        var clash = styles.GroupBy(s => (label(s).ToLowerInvariant(), Path.GetExtension(fileName(s)).ToLowerInvariant()))
+            .Any(g => g.Select(s => string.Join(' ', stems[s].Select(Key))).Distinct().Count() > 1);
+        if (!clash) return null;
+        // le parole confrontate come le larghezze (Cn = Condensed) e a meno di un refuso o di una lettera rovinata ("S”hne")
+        string W(string w) => VariantKey(WordAlias.GetValueOrDefault(Key(w), Key(w)));
+        var have = variant.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(W).Where(w => w.Length > 0).ToList();
+        bool Has(IEnumerable<string> list, string w) => list.Any(h => h == w || (w.Length >= 4 && h.Length >= 4 && Distance(h, w) <= 1));
+        var names = new Dictionary<string, string>();
+        foreach (var g in groups)
+        {
+            var words = stems[g.First()];
+            var keys = words.Select(W).ToList();
+            if (string.Concat(keys) == string.Concat(have)) { names[g.Key] = variant; continue; }   // "gc16" = gc + 16
+            // le parole iniziali che, attaccate, ripetono il nome della variante ("gc" + "16" in "gc16") non aggiungono nulla
+            string acc = "", vcat = string.Concat(have);
+            var rest = new List<string>();
+            foreach (var w in words)
+                if (rest.Count == 0 && vcat.StartsWith(acc + W(w), StringComparison.Ordinal)) acc += W(w); else rest.Add(w);
+            var extra = rest.Where(w => !Has(have, W(w))).ToList();
+            var missing = variant.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(v => W(v).Length > 0 && !Has(keys, W(v))).ToList();
+            // "Prophet" in "ABC Prophet", "NeueMontreal" in "PP Neue Montreal": manca solo la sigla della fonderia, è un'altra
+            // edizione e ha il suo nome; se manca una parola vera ("Sprat" in "Sprat Extended") è la stessa serie
+            names[g.Key] = extra.Count > 0 ? variant + " " + string.Join(' ', extra)
+                : missing.Count > 0 && missing.All(v => v.Length <= 3 && v.All(char.IsUpper)) ? string.Join(' ', words)
+                : variant;
+        }
+        if (names.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() < 2) return null;
+        return styles.ToDictionary(s => s, s => names[string.Join(' ', stems[s].Select(Key))]);
+    }
+
+    // le parole di uno stile che sono in realtà una variante: misure ottiche e larghezze ("Light Display", "Bold Condensed")
+    private static readonly System.Text.RegularExpressions.Regex VariantWordRe = new(
+        @"^(Display|Caption|Subhead|Subhed|Titling|Poster|Micro|Banner|Deck|Headline|(Extra|Ultra|Semi|X)?(Condensed|Compressed|Narrow|Extended|Expanded|Wide))$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Stili finiti nella cartella sbagliata: "AJenson-LightDisplay.otf" nella sottocartella "A Jenson" accanto a "AJenson-Light.otf".
+    /// "Light Display" non è uno spessore di A Jenson ma il Light di A Jenson Display: va in quella variante (la stessa della
+    /// sottocartella "A Jenson Display", se c'è; se no nasce) e si chiama "Light". Vale per le misure ottiche (Display, Caption,
+    /// Subhead, Titling, Poster…) e le larghezze (Condensed, Extended…) che il nome della variante non dice già.
+    /// Restituisce la nuova variante e il nuovo nome di ogni stile da spostare, o null se non ce ne sono.
+    /// </summary>
+    public static Dictionary<T, (string Variant, string Label)>? SplitByStyleWords<T>(string variant, IReadOnlyList<T> styles, Func<T, string> label) where T : notnull
+    {
+        var have = variant.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w.ToLowerInvariant()).ToHashSet();
+        var moved = new Dictionary<T, (string, string)>();
+        foreach (var st in styles)
+        {
+            var words = label(st).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var extra = words.Where(w => VariantWordRe.IsMatch(w) && !have.Contains(w.ToLowerInvariant())).ToList();
+            if (extra.Count == 0) continue;
+            var rest = string.Join(' ', words.Where(w => !extra.Contains(w)));
+            // "Display" da solo è il Regular della variante, "Display Italic" il suo corsivo
+            if (rest.Length == 0) rest = "Regular";
+            moved[st] = ($"{variant} {string.Join(' ', extra)}", rest);
+        }
+        return moved.Count == 0 ? null : moved;
     }
 
     /// <summary>Crea le famiglie da mostrare nel catalogo.</summary>
@@ -218,13 +313,7 @@ public static class FamilyOrganizer
                 var pl = proposal.ByPath[f.Path];
                 if (pl.Duplicate) continue;
                 var a = analysis[f.Path];
-                var sub = a.Sub ?? StyleNames.StyleLabel(f.FileName);
-                bool italic = a.FsSelection is not null ? a.IsItalicFlag || StyleNames.IsItalic(sub) : StyleNames.IsItalic(sub);
-                // file con lo stile scritto sbagliato ("Regular" in un Bold): vale il nome completo, se il peso del file lo conferma
-                if (!a.IsVariable) sub = StyleNames.TrueSub(sub, a.Family, a.Full, a.WeightClass, italic, f.FileName);
-                // un font variabile non è "Regular" o "Compressed Light": quello è solo il punto da cui parte, il peso lo
-                // sceglie chi lo usa. Si chiama quindi "Variable" (o "Variable Italic"), come nei nomi dei file
-                var label = a.IsVariable ? (italic ? "Variable Italic" : "Variable") : sub;
+                var (sub, italic, label) = Names(a, f.FileName);
                 Put(pl.Madre, pl.Variant, new FontStyle
                 {
                     File = f, Path = f.Path, FileName = f.FileName, IsWeb = f.IsWeb, Info = a, Label = label,
@@ -244,6 +333,39 @@ public static class FamilyOrganizer
                 });
             }
         }
+        // le varianti che mescolano due serie di file con gli stessi stili si dividono (vedi SplitMixed)
+        foreach (var tf in families.Values)
+            foreach (var (variant, list) in tf.Variants.ToList())
+            {
+                if (SplitMixed(variant, list, st => st.FileName, st => st.Label) is not { } moved) continue;
+                tf.Variants.Remove(variant);
+                foreach (var st in list) tf.Add(moved[st], st);
+            }
+        // gli stili che nel nome dicono un'altra misura ottica o larghezza vanno nella loro variante (vedi SplitByStyleWords)
+        foreach (var tf in families.Values)
+            foreach (var (variant, list) in tf.Variants.ToList())
+            {
+                if (variant == "Web" || SplitByStyleWords(variant, list, st => st.Label) is not { } moved) continue;
+                foreach (var (st, (to, label)) in moved)
+                {
+                    list.Remove(st);
+                    st.Label = label;
+                    tf.Add(to, st);
+                }
+                if (list.Count == 0) tf.Variants.Remove(variant);
+            }
         return families;
+    }
+
+    /// <summary>Lo stile di un file analizzato: il nome scritto nel font (corretto se sbagliato), corsivo o no, e il nome da mostrare.</summary>
+    private static (string Sub, bool Italic, string Label) Names(FontInfo a, string fileName)
+    {
+        var sub = a.Sub ?? StyleNames.StyleLabel(fileName);
+        bool italic = a.FsSelection is not null ? a.IsItalicFlag || StyleNames.IsItalic(sub) : StyleNames.IsItalic(sub);
+        // file con lo stile scritto sbagliato ("Regular" in un Bold): vale il nome completo, se il peso del file lo conferma
+        if (!a.IsVariable) sub = StyleNames.TrueSub(sub, a.Family, a.Full, a.WeightClass, italic, fileName);
+        // un font variabile non è "Regular" o "Compressed Light": quello è solo il punto da cui parte, il peso lo
+        // sceglie chi lo usa. Si chiama quindi "Variable" (o "Variable Italic"), come nei nomi dei file
+        return (sub, italic, a.IsVariable ? (italic ? "Variable Italic" : "Variable") : sub);
     }
 }

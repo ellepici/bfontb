@@ -21,6 +21,10 @@ public partial class GlyphExplorer
 
     private sealed record Line(string Label, double Y, bool Strong, bool Right = false);
 
+    // l'altezza di un nome di linea (11,5px più il margine) nelle unità del disegno (1000 = il lato del riquadro, di solito
+    // largo sui 400px: un nome alto 18px ne occupa circa 45), con un po' di margine
+    private const double LabelRoom = 52;
+
     private GlyphSet? shownSet;
     private FontStyle? shownStyle;
     private GlyphSet Data = new();
@@ -54,6 +58,9 @@ public partial class GlyphExplorer
     private double FontSize, Baseline;
     private List<Line> Lines = [];
 
+    // i caratteri che il font ha: le schede delle funzioni OpenType scelgono l'esempio tra questi
+    private HashSet<int> Encoded = [];
+
     protected override void OnParametersSet()
     {
         if (ReferenceEquals(shownSet, Set) && ReferenceEquals(shownStyle, Style) && Data.All.Count > 0) return;
@@ -61,6 +68,7 @@ public partial class GlyphExplorer
         shownStyle = Style;
         Data = Set ?? Basic();
         GroupOf = Data.Blocks.Concat(Data.Features).SelectMany(g => g.Items.Select(i => (i.Id, g))).ToDictionary(x => x.Id, x => x.g);
+        Encoded = Data.Blocks.SelectMany(b => b.Items).Select(i => i.CodePoint).OfType<int>().ToHashSet();
         Sel = Data.All.FirstOrDefault(i => i.CodePoint == 'A') ?? Data.All.FirstOrDefault();
         Measure(Data.Metrics);
     }
@@ -75,15 +83,22 @@ public partial class GlyphExplorer
         FontSize = mm.UnitsPerEm * k;
         Baseline = 200 + mm.Ascender * k;
         if (m is null) { Lines.Add(new Line("Baseline", Baseline, true)); return; }
-        Lines.Add(new Line("Ascender", Baseline - m.Ascender * k, false));
+        // le linee dove arrivano le lettere (misurate sui glifi); il riquadro resta quello dell'interlinea, che fa posto agli accenti
+        Lines.Add(new Line("Ascender", Baseline - (m.DesignAscender ?? m.Ascender) * k, false));
         if (m.CapHeight is int cap) Lines.Add(new Line("Cap height", Baseline - cap * k, false));
         if (m.XHeight is int x) Lines.Add(new Line("x-height", Baseline - x * k, false));
         Lines.Add(new Line("Baseline", Baseline, true));
-        Lines.Add(new Line("Descender", Baseline - m.Descender * k, false));
-        // linee vicine (per esempio ascendente e altezza delle maiuscole): l'etichetta della seconda va a destra
+        Lines.Add(new Line("Descender", Baseline - (m.DesignDescender ?? m.Descender) * k, false));
+        // ogni nome sta sopra la sua linea; se toccherebbe il nome della linea di sopra (linee vicine o uguali, come ascendente
+        // e altezza delle maiuscole in molti caratteri senza grazie), va sotto la sua. LabelRoom: lo spazio di un nome
         Lines = Lines.OrderBy(l => l.Y).ToList();
-        for (int i = 1; i < Lines.Count; i++)
-            if (Lines[i].Y - Lines[i - 1].Y < 40 && !Lines[i - 1].Right) Lines[i] = Lines[i] with { Right = true };
+        double free = double.NegativeInfinity;
+        for (int i = 0; i < Lines.Count; i++)
+        {
+            bool below = Lines[i].Y - LabelRoom < free;
+            Lines[i] = Lines[i] with { Right = below };
+            free = below ? Lines[i].Y + LabelRoom : Lines[i].Y;
+        }
     }
 
     private void Pick(GlyphItem it) => Sel = it;
@@ -149,7 +164,7 @@ public partial class GlyphExplorer
         get
         {
             if (Set is null || Data.TotalGlyphs == 0) return null;
-            int hidden = Data.TotalGlyphs - Data.Reachable - 1;   // il glifo .notdef non si mostra mai
+            int hidden = Data.TotalGlyphs - Data.Reachable;   // .notdef e i glifi invisibili sono già fuori dal totale
             return hidden > 10
                 ? $"About {Fmt.N(hidden)} glyphs only appear in certain contexts (for example before or after other letters) and can’t be shown on their own."
                 : null;

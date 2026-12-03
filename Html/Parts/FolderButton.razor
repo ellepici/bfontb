@@ -1,18 +1,27 @@
-@* La cartella aperta, in alto a destra accanto al menu: un clic apre sotto un piccolo riquadro per cambiarla,
-   trascinandone un'altra o scegliendola (il campo #pick è in App). Senza cartella aperta invita ad aprirne una. *@
-<div class="fold" @onkeydown="OnKey">
-    <button class="@(open ? "fold-btn open" : "fold-btn")" aria-haspopup="dialog" aria-expanded="@(open ? "true" : "false")"
-            title="@(Lib.IsDemo ? "Open a font folder" : "Open another folder")" @onclick="Toggle"><Icon Name="folder" /><span>@(Lib.IsDemo ? "Open folder" : Lib.RootName)</span></button>
-    @if (open)
-    {
-        <div class="dd-back" @onclick="Close"></div>
-        <div class="fold-pop" role="dialog" aria-label="@(Lib.IsDemo ? "Open a font folder" : "Open another folder")">
-            <div class="fold-dz">
-                <Icon Name="folder--open" Class="fold-ico" />
-                <b>@(Lib.IsDemo ? "Drop your font folder here" : "Drop another font folder here")</b>
-                <div class="dz-or" aria-hidden="true"><span>or</span></div>
-                <label class="btn sm" for="pick" @onclick="CloseSoon"><Icon Name="folder--open" /> Choose a folder</label>
-            </div>
-        </div>
-    }
-</div>
+@* La cartella aperta, in alto a destra accanto al menu: un clic apre una finestra (Dialog di Blazor Blueprint) con il
+   riquadro per cambiarla (FileUpload): la si trascina dentro o, con un clic, la si sceglie. I file non passano dal
+   componente, che li manderebbe al C# uno per uno senza i percorsi: li prende bfontb.js, come quelli del campo #pick. *@
+<BbDialog @bind-Open="open">
+    <BbDialogTrigger AsChild>
+        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="folder-btn" Icon="@FolderIcon"
+                  title="@(Lib.IsDemo ? "Open a font folder" : "Open another folder")">@Label</BbButton>
+    </BbDialogTrigger>
+    <BbDialogContent>
+        <BbDialogHeader>
+            <BbDialogTitle>@(Lib.IsDemo ? "Open a font folder" : "Open another folder")</BbDialogTitle>
+            <BbDialogDescription>Nothing is uploaded: the browser reads the fonts where they are, on your computer.</BbDialogDescription>
+        </BbDialogHeader>
+        @* webkitdirectory: il campo del componente sceglie una cartella intera, non dei file *@
+        <BbFileUpload Id="fold-pick" Class="fold-upload" Multiple="true" AllowPaste="false" AriaLabel="Choose a font folder"
+                      webkitdirectory="" directory="">
+            <DropzoneContent>
+                @* lo stesso contenuto del riquadro predefinito (icona nel cerchio, testo, invito a scegliere), con la nostra icona *@
+                <div class="bb:p-3 bb:rounded-full bb:bg-muted"><Icon Name="folder_open" Class="bb:h-6 bb:w-6 bb:text-muted-foreground" /></div>
+                <div class="bb:text-center">
+                    <p class="bb:text-sm bb:font-medium">Drop a font folder here</p>
+                    <p class="bb:text-xs bb:text-muted-foreground bb:mt-1">or <span class="bb:text-primary bb:underline">click to choose one</span></p>
+                </div>
+            </DropzoneContent>
+        </BbFileUpload>
+    </BbDialogContent>
+</BbDialog>

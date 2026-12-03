@@ -1,19 +1,19 @@
 @* Catalogo: a elenco (una riga per famiglia) o a griglia (una scheda «Aa» per famiglia). Si crea solo ciò che si vede. *@
-<div class="@(Lib.IsDemo ? "catalog start" : "catalog")" @ref="wrapEl">
+<div class="@(Lib.IsDemo ? "catalog start" : "catalog")" data-az="@(Lib.IsDemo ? null : AzMap)" data-az-h="@AzItemHeight" @ref="wrapEl">
     @if (Lib.IsDemo)
     {
         @* nessuna cartella aperta (o una cartella senza font): al posto dei font, un'unica grande zona in cui trascinarla *@
         <div class="dropzone">
             <div class="dz-inner">
-                <Icon Name="folder--open" Class="dz-icon" />
+                <Icon Name="folder_open" Class="dz-icon" />
                 @if (Lib.StatusMessage is { } status)
                 {
-                    <p class="dz-status"><Icon Name="warning" /> @status. Try another folder.</p>
+                    <p class="dz-status"><Icon Name="error" /> @status. Try another folder.</p>
                 }
                 <h2>Drop your font folder here</h2>
                 <p class="dz-sub">See all your typefaces at once, without installing them.</p>
                 <div class="dz-or" aria-hidden="true"><span>or</span></div>
-                <label class="btn dz-btn" for="pick"><Icon Name="folder--open" /> Choose a font folder</label>
+                <label class="btn dz-btn" for="pick"><Icon Name="folder_open" /> Choose a font folder</label>
                 <p class="dz-note">
                     Nothing is uploaded: the browser reads the files on your computer. Fonts load only when they appear on screen,
                     so iCloud downloads only what you look at. You can switch folder later with the folder button at the top right.
@@ -33,7 +33,7 @@
                 <div class="grid-row">
                     @foreach (var card in cards)
                     {
-                        <FamilyCard @key="card.Key" Family="card.Family" Style="card.Style" Note="@card.CardNote" AaSize="AaSize" Title="@card.Title" Anchor="@card.Anchor"
+                        <FamilyCard @key="card.Key" Family="card.Family" Style="card.Style" Note="@card.CardNote" AaSize="AaSize" Title="@card.Title" Anchor="@card.Anchor" Letter="@FontLibrary.LetterOf(card.Family.Name)"
                                     StyleOptions="card.Options" OnStyle="path => PickStyle(card, path)" Slant="card.Slanted" Prefetch="card.Prefetch" />
                     }
                 </div>
@@ -45,8 +45,8 @@
         @* Tutte le righe hanno la stessa altezza (--row-h): così lo scorrimento virtuale sa sempre dove si trova e non lascia buchi. *@
         <div class="catalog-list" style="@CatalogView.ListStyle(Lib.Size)">
             <Virtualize Items="Rows" Context="row" ItemSize="RowHeight" OverscanCount="6">
-                <SpecimenRow @key="row.Key" Style="row.Style" Family="@row.Family.Name" FamilyLink="true" Extra="@row.Summary" LinkText="@row.Title" Anchor="@row.Anchor"
-                             StyleOptions="row.Options" OnStyle="path => PickStyle(row, path)" AnimateWeight="true" Slant="row.Slanted" Prefetch="row.Prefetch" />
+                <SpecimenRow @key="row.Key" Style="row.Style" Family="@row.Family.Name" FamilyLink="true" Extra="@row.Summary" LinkText="@row.Title" Anchor="@row.Anchor" Letter="@FontLibrary.LetterOf(row.Family.Name)"
+                             StyleOptions="row.Options" OnStyle="path => PickStyle(row, path)" Formats="row.Formats" Format="@row.Format" OnFormat="f => PickFormat(row, f)" VariantOptions="row.VariantOptions" WeightKey="@(row.Variable ? row.Key : null)" Variant="@row.Variant" OnVariant="v => PickVariant(row, v)" AnimateWeight="true" Slant="row.Slanted" Prefetch="row.Prefetch" />
             </Virtualize>
         </div>
     }

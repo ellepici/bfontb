@@ -3,18 +3,18 @@
 @if (StyleOptions is { Count: > 0 })
 {
     @* nel catalogo: sotto «Aa» lo stile mostrato, con le maniglie per passare a quello prima o dopo (come in Libro Font) *@
-    <div class="@(Current ? "fcard on" : "fcard")" role="button" tabindex="0" title="@TitleText" @onclick="Open" @onkeydown="OnKey">
+    <div class="@(Current ? "fcard on" : "fcard")" data-letter="@Letter" role="button" tabindex="0" title="@TitleText" @onclick="Open" @onkeydown="OnKey">
         <span class="tile">
-            <span class="@AaClass" style="@AaStyle" @ref="specEl">@(Style.Status == LoadStatus.Error ? "?" : "Aa")</span>
+            <span class="@AaClass" style="@AaStyle" @ref="specEl">@AaText</span>
             <span class="fc-bar">
                 @if (StyleOptions.Count > 1)
                 {
-                    <button type="button" class="fc-step" tabindex="-1" aria-label="Previous style" @onclick="() => Step(-1)" @onclick:stopPropagation="true"><Icon Name="chevron--left" /></button>
+                    <button type="button" class="fc-step" tabindex="-1" aria-label="Previous style" @onclick="() => Step(-1)" @onclick:stopPropagation="true"><Icon Name="chevron_left" /></button>
                 }
                 <span class="n">@PickLabel</span>
                 @if (StyleOptions.Count > 1)
                 {
-                    <button type="button" class="fc-step" tabindex="-1" aria-label="Next style" @onclick="() => Step(1)" @onclick:stopPropagation="true"><Icon Name="chevron--right" /></button>
+                    <button type="button" class="fc-step" tabindex="-1" aria-label="Next style" @onclick="() => Step(1)" @onclick:stopPropagation="true"><Icon Name="chevron_right" /></button>
                 }
             </span>
         </span>
@@ -23,11 +23,11 @@
 }
 else
 {
-    <button class="@(Current ? "fcard on" : "fcard")" title="@TitleText" @onclick="Open">
+    <button class="@(Current ? "fcard on" : "fcard")" data-letter="@Letter" title="@TitleText" @onclick="Open">
         <span class="tile">
-            <span class="@AaClass" style="@AaStyle" @ref="specEl">@(Style.Status == LoadStatus.Error ? "?" : "Aa")</span>
+            <span class="@AaClass" style="@AaStyle" @ref="specEl">@AaText</span>
             <span class="n">@Note</span>
         </span>
-        <span class="name">@(OpensStyle ? Style.Label : Title ?? Family.Name)</span>
+        <span class="name">@(OpensStyle ? StyleTitle ?? Style.Label : Title ?? Family.Name)</span>
     </button>
 }

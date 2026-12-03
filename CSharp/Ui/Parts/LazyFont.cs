@@ -32,6 +32,9 @@ public abstract class LazyFont : ComponentBase, IAsyncDisposable
     private FontStyle? observed;
     private bool observing;
 
+    /// <summary>Lo stile che questa riga mostra: finché lo tiene, il suo font non si toglie dalla memoria (vedi FontLoader.Hold).</summary>
+    private FontStyle? held;
+
     protected bool Offline => !LazyStyle.IsDemo && !Lib.Connected;
 
     /// <summary>Classe CSS del testo: in caricamento, scollegato o non apribile.</summary>
@@ -46,6 +49,12 @@ public abstract class LazyFont : ComponentBase, IAsyncDisposable
     {
         // Con Virtualize lo stesso componente può ricevere uno stile diverso: lo stile vecchio esce dalla coda e si osserva di nuovo.
         var style = LazyStyle;
+        if (!disposed && !ReferenceEquals(held, style))
+        {
+            Loader.Hold(style);
+            if (held is not null) Loader.Release(held);
+            held = style;
+        }
         if (Prefetch is { Count: > 0 } more && style.Status == LoadStatus.Ready)
             foreach (var s in more)
                 if (prefetched.Add(s.Id)) _ = Loader.EnsureAsync(s, FontLoader.Near);
@@ -96,6 +105,7 @@ public abstract class LazyFont : ComponentBase, IAsyncDisposable
     public virtual async ValueTask DisposeAsync()
     {
         disposed = true;
+        if (held is not null) { Loader.Release(held); held = null; }
         if (observed is not null) Loader.Drop(observed);
         try { await Bridge.UnobserveAsync(specEl); } catch (JSException) { }
         selfRef?.Dispose();

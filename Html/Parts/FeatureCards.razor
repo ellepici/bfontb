@@ -1,0 +1,21 @@
+@* Le funzioni OpenType dello stile, una scheda per funzione: nome e sigla in alto, nel riquadro un esempio
+   prima (spenta) → dopo (accesa, nel blu del sito). Il clic sulla scheda mostra in grande la sua prima forma *@
+@if (Cards.Count > 0)
+{
+    <section class="ot">
+        <h4 class="ot-h">OpenType features <span>@Cards.Count</span></h4>
+        <div class="ot-grid">
+            @foreach (var c in Cards)
+            {
+                <button type="button" class="ot-card" title="@($"{c.Title} ({c.Tag}): show its forms")" @onclick="() => OnPick.InvokeAsync(c.First)">
+                    <span class="ot-top"><span class="ot-name">@c.Title</span><code class="ot-tag">@c.Tag</code></span>
+                    <span class="ot-box">
+                        <span class="ot-off" style="@($"{Css};font-feature-settings:{c.Off}")">@c.Sample</span>
+                        <span class="ot-arrow" aria-hidden="true"><Icon Name="arrow_forward" /></span>
+                        <span class="ot-on" style="@($"{Css};font-feature-settings:{c.Setting}")">@c.Sample</span>
+                    </span>
+                </button>
+            }
+        </div>
+    </section>
+}

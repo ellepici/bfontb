@@ -123,8 +123,7 @@ public sealed class TypeFamily(string name)
     /// <summary>Lo stile che rappresenta la famiglia nel catalogo: il regular dritto della variante base.</summary>
     public FontStyle? Representative()
     {
-        var names = Variants.Keys.Where(v => v != "Web").ToList();
-        var baseName = names.Contains(Name) ? Name : names.OrderBy(n => n.Length).FirstOrDefault();
+        var baseName = MainVariant();
         var list = baseName is not null ? Variants[baseName] : Variants.GetValueOrDefault("Web");
         if (list is null || list.Count == 0) list = Styles(true).ToList();
         return list.OrderBy(s => s.Italic).ThenBy(s => Math.Abs(s.Weight - 400)).ThenBy(s => s.FileName.Length).FirstOrDefault();
@@ -152,6 +151,34 @@ public sealed class TypeFamily(string name)
         if (best == 0) return Representative();
         return scored.Where(x => x.Score == best).Select(x => x.Style)
             .OrderBy(s => VariantRank(VariantOf(s))).ThenBy(s => s.Italic).ThenBy(s => Math.Abs(s.Weight - 400)).ThenBy(s => s.FileName.Length).First();
+    }
+
+    // le parole che fanno di una variante una versione "speciale": larghezze, corpi ottici, sottofamiglie, variabili
+    private static readonly System.Text.RegularExpressions.Regex FrillWords = new(
+        @"\b(\w*Condensed|\w*Compressed|\w*Narrow|\w*Extended|\w*Expanded|\w*Wide|Cn|Cond|Comp|Ext|Exp|Display|Caption|Subhead|Micro|Poster|Banner|Deck|Headline|Small|Fine|Mono|Stencil|Inline|Outline|Rounded|Shadow|Variable|VF|Italic|Oblique|Black|Ultra|Fat|Hairline|Thin)\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    // le parole che dicono la versione di base ("ABC Arizona Sans", "Neue Haas Text")
+    private static readonly System.Text.RegularExpressions.Regex PlainWords = new(@"^(Text|Sans|Regular|Roman|Standard|Normal|Book)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// La variante "senza fronzoli", quella con cui la famiglia si mostra nel catalogo: quella con il nome della famiglia;
+    /// se non c'è, quella che al nome aggiunge meno parole speciali (Condensed, Display, Mono, Variable, un altro alfabeto…),
+    /// meglio se aggiunge solo Text o Sans; a pari, la più corta.
+    /// </summary>
+    public string? MainVariant()
+    {
+        var names = Variants.Keys.Where(v => v != "Web").ToList();
+        if (names.Contains(Name)) return Name;
+        return names.OrderBy(VariantScore).ThenBy(n => n.Length).ThenBy(n => n, StringComparer.InvariantCultureIgnoreCase).FirstOrDefault();
+    }
+
+    /// <summary>Quanto una variante è "speciale" (più alto, più fronzoli): 0 quella con il nome della famiglia. Vedi MainVariant.</summary>
+    public double VariantScore(string v)
+    {
+        if (v == Name) return 0;
+        var famWords = Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var extra = v.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => !famWords.Contains(w)).ToList();
+        return extra.Count(w => FrillWords.IsMatch(w)) * 10 + (ScriptWords.IsMatch(v) ? 30 : 0) + extra.Count(w => !PlainWords.IsMatch(w)) + extra.Count(w => PlainWords.IsMatch(w)) * 0.5;
     }
 
     private string VariantOf(FontStyle s) => Variants.First(kv => kv.Value.Contains(s)).Key;

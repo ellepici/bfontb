@@ -33,6 +33,15 @@ public partial class CatalogView : IAsyncDisposable
         public bool PerVariant { get; init; }
         /// <summary>I variabili tra le scelte di cui non si sa ancora se hanno il corsivo dentro: la riga li fa leggere in sottofondo.</summary>
         public IReadOnlyList<FontStyle> Prefetch { get; init; } = [];
+        /// <summary>I formati dei file della riga (OTF, TTF, WOFF2…), e quello di cui la tendina offre gli stili.</summary>
+        public IReadOnlyList<string> Formats { get; init; } = [];
+        public string Format { get; init; } = "";
+        /// <summary>Le scelte della tendina con il loro stile: servono a ritrovare lo stesso stile in un altro formato.</summary>
+        public IReadOnlyList<(FontStyle Style, bool Slant, string Value)> Choices { get; init; } = [];
+        /// <summary>Il pulsante del nome: apre la famiglia, poi le sue varianti (con quanti stili hanno), per sceglierne una.</summary>
+        public IReadOnlyList<DropdownOption> VariantOptions { get; init; } = [];
+        /// <summary>La riga mostra una variante variabile: al posto della tendina degli stili, i pesi che il font raggiunge.</summary>
+        public bool Variable { get; init; }
         public string Key => Family.Name + "\u0001" + Variant;
     }
 
@@ -42,13 +51,14 @@ public partial class CatalogView : IAsyncDisposable
     public const string LineHeight = "1.25";
 
     /// <summary>
-    /// Altezza esatta di ogni riga dell'elenco: margini e intestazione (63 px) più due righe di testo.
+    /// Altezza esatta di ogni riga dell'elenco: margini (16 sopra e sotto), intestazione (28), lo spazio sotto di lei (4)
+    /// e il filetto (1), cioè 65 px, più due righe di testo (specimens.css, .row).
     /// Deve essere uguale per tutte le righe, altrimenti in Safari lo scorrimento virtuale lascia zone vuote.
     /// </summary>
     private int RowHeight => RowHeightFor(Lib.Size);
 
     /// <summary>La stessa misura per le righe della pagina di una famiglia, che si comportano come quelle del catalogo.</summary>
-    public static int RowHeightFor(int size) => 63 + (int)Math.Ceiling(size * 1.25 * 2);
+    public static int RowHeightFor(int size) => 65 + (int)Math.Ceiling(size * 1.25 * 2);
 
     /// <summary>Le variabili CSS dell'elenco a righe (altezza della riga, interlinea), per il catalogo e per la pagina di una famiglia.</summary>
     public static string ListStyle(int size) => $"--row-h:{RowHeightFor(size)}px;--spec-lh:{LineHeight}";
@@ -58,15 +68,39 @@ public partial class CatalogView : IAsyncDisposable
     private const int Gap = 16, MaxColumns = 6, MinCard = 180;
     private int Columns => width <= 0 ? MaxColumns : Math.Clamp((width + Gap) / (MinCard + Gap), 1, MaxColumns);
     private int CardWidth => width <= 0 ? 300 : (width - (Columns - 1) * Gap) / Columns;
-    private int TileHeight => (int)Math.Round(CardWidth * 0.8);
+    private int TileHeight => Golden.Height(CardWidth);                       // rettangolo aureo: larga φ volte l'altezza
     private int GridRowHeight => TileHeight + 64;                             // riquadro + nome su due righe + spazio
-    // «Aa» in proporzione alla scheda: un quarto della larghezza a corpi piccoli, fino a quasi metà ai corpi grandi
-    private double AaSize => Math.Round(CardWidth * Math.Clamp(0.18 + Lib.Size / 400.0, 0.24, 0.45), 1);
+    private double AaSize => Math.Round(CardWidth * AaShareFor(Lib.Size), 1);
+
+    /// <summary>
+    /// «Aa» in proporzione alla scheda, secondo il corpo scelto in alto: da 1/φ³ (circa un quarto) della larghezza ai corpi
+    /// piccoli fino a 1/φ² (poco più di un terzo) ai grandi, così sta nel riquadro aureo. Serve anche alla pagina di una famiglia.
+    /// </summary>
+    public static double AaShareFor(int size) => Math.Clamp(0.18 + size / 400.0, Golden.Minor3, Golden.Minor2);
 
     private List<Row[]> GridRows = [];
     private int gridColumns;
 
     private ElementReference wrapEl;
+
+    /// <summary>Per l'alfabeto a sinistra: dove inizia ogni lettera nel catalogo, come «A:0,B:12,…»
+    /// (indice della riga, o della fila di schede nella griglia). Un clic su una lettera fa saltare lì anche il catalogo (bfontb.js),
+    /// che è a scorrimento virtuale: le righe lontane non ci sono ancora, ma sono tutte alte uguali.</summary>
+    private string AzMap
+    {
+        get
+        {
+            var sb = new System.Text.StringBuilder();
+            var seen = new HashSet<string>();
+            for (int i = 0; i < Rows.Count; i++)
+            {
+                var l = FontLibrary.LetterOf(Rows[i].Family.Name);
+                if (seen.Add(l)) sb.Append(sb.Length > 0 ? "," : "").Append(l).Append(':').Append(Lib.GridView ? i / Math.Max(1, gridColumns) : i);
+            }
+            return sb.ToString();
+        }
+    }
+    private int AzItemHeight => Lib.GridView ? GridRowHeight : RowHeight;
     private DotNetObjectReference<CatalogView>? selfRef;
     private int width;
     private bool watching;
@@ -92,12 +126,27 @@ public partial class CatalogView : IAsyncDisposable
                     if (m > 0 && m < n) note = $"{m} of {n} styles";
                 }
                 else summary = note;
-                if (v > 1) summary += $" · {v} variants";
+                // prima le varianti, poi gli stili (come nel percorso della famiglia: variant · style · glyph)
+                if (v > 1) summary = $"{v} variants · " + summary;
                 var variant = x.f.Variants.First(kv => kv.Value.Contains(x.rep!)).Key;
+                // con il filtro Variable la riga mostra una variante variabile per volta (si sceglie con il pulsante del nome,
+                // che offre solo quelle): si sceglie il peso, come per ogni variante variabile
+                var allowed = filters.HasFlag(FontTrait.Variable)
+                    ? x.f.VariantNames(false).Where(n => x.f.Variants[n].Any(s => (s.Traits(x.f.Name, n) & filters) == filters)).ToList()
+                    : null;
+                // senza una scelta, tra le variabili quella con meno fronzoli ("ABC Arizona Sans Variable", non "Mix Variable")
+                if (allowed is { Count: > 0 } && !allowed.Contains(variant)) variant = allowed.OrderBy(x.f.VariantScore).First();
+                else if (allowed is { Count: > 1 }) variant = allowed.OrderBy(x.f.VariantScore).ThenBy(n => n.Length).First();
+                // la variante scelta nel pulsante del nome, se c'è ancora (con Italic: se ha corsivi)
+                if (Lib.CatalogVariants.TryGetValue(x.f.Name, out var chosen) && x.f.Variants.ContainsKey(chosen) && chosen != "Web"
+                    && (allowed is null || allowed.Contains(chosen))
+                    && (!Lib.Italic || x.f.Variants[chosen].Any(s => s.HasItalic)))
+                    variant = chosen;
                 // in corsivo: se la variante del regular non ha corsivi, la riga mostra la prima variante che li ha
                 if (Lib.Italic && !x.f.Variants[variant].Any(s => s.HasItalic))
                     variant = x.f.VariantNames(false).FirstOrDefault(n => x.f.Variants[n].Any(s => s.HasItalic)) ?? variant;
-                return WithPick(new Row(x.f, x.rep!, summary, note) { Variant = variant });
+                var rep = variant == x.f.Variants.First(kv => kv.Value.Contains(x.rep!)).Key ? x.rep! : x.f.Variants[variant][0];
+                return WithPick(new Row(x.f, rep, summary, note) { Variant = variant, VariantOptions = VariantChoices(x.f, allowed) });
             })
             .ToList();
         BuildGrid();
@@ -135,23 +184,49 @@ public partial class CatalogView : IAsyncDisposable
     /// </summary>
     private Row WithPick(Row r)
     {
-        static List<FontStyle> Order(IEnumerable<FontStyle> l) => l.OrderBy(s => s.Weight).ThenBy(s => s.Italic).ThenBy(s => s.FileName, StringComparer.Ordinal).ToList();
+        static List<FontStyle> Order(IEnumerable<FontStyle> l) => l.OrderBy(s => s.Weight).ThenBy(s => s.Italic).ThenBy(s => Path.GetFileNameWithoutExtension(s.FileName), StringComparer.Ordinal).ToList();
         // con un filtro acceso la tendina della famiglia raccoglie gli stili che rispondono da tutte le sue varianti
         // (es. con Variable: Flare Variable, Mix Variable, Sans Variable…), prima quelli della variante della riga;
         // senza filtri, o nella riga di una sola variante (ricerca), solo gli stili della variante
         var filters = Lib.Filters;
-        bool across = filters != FontTrait.None && !r.PerVariant;
+        // (non con Variable: lì la riga è una variante variabile, scelta con il pulsante del nome)
+        bool across = filters != FontTrait.None && !r.PerVariant && !filters.HasFlag(FontTrait.Variable);
         var variants = across
             ? r.Family.VariantNames(false).OrderBy(v => v == r.Variant ? 0 : 1).ToList()
             : [r.Variant];
         var groups = variants
-            .Select(v => (Variant: v, Styles: Order(r.Family.Variants[v].Where(s => !across || (s.Traits(r.Family.Name, v) & filters) == filters))))
+            .Select(v => (Variant: v, Styles: Order(r.Family.Variants[v].Where(s => !(across || filters.HasFlag(FontTrait.Variable)) || (s.Traits(r.Family.Name, v) & filters) == filters))))
             .Where(g => g.Styles.Count > 0)
             .ToList();
         if (groups.Count == 0) groups = [(r.Variant, Order(r.Family.Variants[r.Variant]))];
         // con Italic acceso la tendina (e le maniglie della griglia) offrono solo i corsivi, compresi i variabili che lo hanno dentro
         if (Lib.Italic && groups.Any(g => g.Styles.Any(s => s.HasItalic)))
             groups = groups.Select(g => (g.Variant, g.Styles.Where(s => s.HasItalic).ToList())).Where(g => g.Item2.Count > 0).ToList();
+
+        // una variante variabile (senza filtri che mescolino le varianti): si sceglie il peso, non lo stile, e il formato
+        // è quello del file variabile (TTF), senza i file per il web
+        bool variable = !across && IsVariable(r.Variant, groups.FirstOrDefault(g => g.Variant == r.Variant).Styles ?? r.Family.Variants[r.Variant]);
+        // i file per il web della famiglia (la variante Web): un formato in più tra cui scegliere, accanto a OTF e TTF
+        var web = new List<FontStyle>();
+        if (!variable && !r.PerVariant && r.Variant != "Web" && r.Family.Variants.TryGetValue("Web", out var webList))
+        {
+            web = Order(webList.Where(s => filters == FontTrait.None || (s.Traits(r.Family.Name, "Web") & filters) == filters));
+            if (Lib.Italic && web.Any(s => s.HasItalic)) web = web.Where(s => s.HasItalic).ToList();
+        }
+        // il formato: quello scelto per la riga, se c'è ancora; se no il più frequente tra i file della variante (a pari: OTF, TTF…),
+        // e quelli per il web solo se la variante non ha altro
+        var formats = groups.SelectMany(g => g.Styles).Concat(web).Select(s => s.Format).Distinct().OrderBy(FormatRank).ThenBy(f => f, StringComparer.Ordinal).ToList();
+        var ownAll = (groups.FirstOrDefault(g => g.Variant == r.Variant).Styles ?? groups[0].Styles);
+        var format = Lib.CatalogFormats.TryGetValue(r.Key, out var chosen) && formats.Contains(chosen)
+            ? chosen
+            : (ownAll.Count > 0 ? ownAll : web).GroupBy(s => s.Format).OrderByDescending(g => g.Count()).ThenBy(g => FormatRank(g.Key)).Select(g => g.Key).FirstOrDefault() ?? "";
+        if (formats.Count > 1)
+        {
+            var kept = groups.Select(g => (g.Variant, g.Styles.Where(s => s.Format == format).ToList())).Where(g => g.Item2.Count > 0).ToList();
+            var webKept = web.Where(s => s.Format == format).ToList();
+            if (webKept.Count > 0) kept.Add(("Web", webKept));
+            if (kept.Count > 0) groups = kept;
+        }
 
         // le scelte: ogni stile col suo nome (davanti il nome della variante, se non è quella della riga);
         // un variabile con il corsivo dentro offre anche "… Italic" (solo quello, con Italic acceso)
@@ -161,11 +236,12 @@ public partial class CatalogView : IAsyncDisposable
             var names = StyleLabels.Distinct(styles);
             foreach (var s in styles)
             {
-                var name = WithVariant(r.Family.Name, across ? variant : null, names[s].Text);
-                var format = StyleLabels.Format(s);   // il formato in piccolo accanto a ogni stile: OTF, TTF, WOFF2…
-                if (!s.SlantsToItalic) { options.Add((s, false, new DropdownOption(s.Path, name, format))); continue; }
-                if (!Lib.Italic) options.Add((s, false, new DropdownOption(s.Path, name, format)));
-                options.Add((s, true, new DropdownOption(s.Path + FontStyle.ItalicMark, name + " Italic", format)));
+                // il formato non si ripete accanto a ogni stile: è scritto (e si sceglie) nel pulsante accanto alla tendina
+                var name = WithVariant(r.Family.Name, across && variant != "Web" ? variant : null, names[s].Text);
+                var note = names[s].Format;   // solo se nello stesso formato due file hanno lo stesso nome (es. OTF e OTF CFF2: mai, ma per sicurezza)
+                if (!s.SlantsToItalic) { options.Add((s, false, new DropdownOption(s.Path, name, note))); continue; }
+                if (!Lib.Italic) options.Add((s, false, new DropdownOption(s.Path, name, note)));
+                options.Add((s, true, new DropdownOption(s.Path + FontStyle.ItalicMark, name + " Italic", note)));
             }
         }
         var own = groups.FirstOrDefault(g => g.Variant == r.Variant).Styles ?? groups[0].Styles;
@@ -176,7 +252,36 @@ public partial class CatalogView : IAsyncDisposable
             .Where(s => s.Status != LoadStatus.Ready && (s.Info is null || (s.Info.IsVariable && FontInfo.NeedsAxes(s.Info)))
                         && (s.Info?.IsVariable ?? s.FileName.Contains("Variable", StringComparison.OrdinalIgnoreCase) || s.FileName.Contains("VF")))
             .ToList();
-        return r with { Style = shown.Item1, Slanted = shown.Item2, Options = options.Select(o => o.Option).ToList(), Prefetch = prefetch };
+        return r with
+        {
+            Style = shown.Item1, Slanted = shown.Item2, Options = options.Select(o => o.Option).ToList(), Prefetch = prefetch,
+            Formats = formats, Format = format, Choices = options.Select(o => (o.Style, o.Slant, o.Option.Value)).ToList(),
+            Variable = variable,
+        };
+    }
+
+    /// <summary>Una variante fatta solo di font variabili: dal nome ("ABC Simon Mono Variable") o dai file (fvar, "VF", "Variable").</summary>
+    private static bool IsVariable(string variant, IReadOnlyList<FontStyle> styles) =>
+        System.Text.RegularExpressions.Regex.IsMatch(variant, @"\bVariable\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+        || (styles.Count > 0 && styles.All(s => s.Info?.IsVariable
+            ?? (s.FileName.Contains("Variable", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(s.FileName, @"(?<![a-z])VF(?![a-z])"))));
+
+    // l'ordine dei formati nel pulsante: prima quelli da scrivania, poi quelli per il web
+    private static int FormatRank(string f) => f switch { "OTF" => 0, "TTF" => 1, "TTC" => 2, "OTC" => 3, "WOFF2" => 4, "WOFF" => 5, _ => 6 };
+
+    /// <summary>
+    /// Un altro formato per la riga: la tendina offre i suoi stili, e si mostra lo stesso stile (Book OTF → Book TTF);
+    /// se in quel formato non c'è, quello più vicino allo spessore scelto in alto.
+    /// </summary>
+    private void PickFormat(Row r, string format)
+    {
+        Lib.CatalogFormats[r.Key] = format;
+        Lib.CatalogPicks.Remove(r.Key);
+        var next = WithPick(r);
+        var same = next.Choices.FirstOrDefault(c => c.Slant == r.Slanted && c.Style.Label == r.Style.Label && c.Style.Italic == r.Style.Italic);
+        if (same.Style is null) same = next.Choices.FirstOrDefault(c => c.Slant == r.Slanted && c.Style.Weight == r.Style.Weight && c.Style.Italic == r.Style.Italic);
+        if (same.Style is not null) Lib.CatalogPicks[r.Key] = same.Value;
+        OnParametersSet();
     }
 
     /// <summary>
@@ -206,6 +311,23 @@ public partial class CatalogView : IAsyncDisposable
     private static string VariantOf(TypeFamily f, FontStyle s) => f.Variants.FirstOrDefault(kv => kv.Value.Contains(s)).Key ?? f.Name;
 
     /// <summary>Scelta dalla tendina di una riga: resta finché non si apre un'altra cartella (anche uscendo dal catalogo).</summary>
+    /// <summary>Le voci della freccia accanto al nome: con più di una variante, le varianti (quella senza fronzoli per prima).</summary>
+    private List<DropdownOption> VariantChoices(TypeFamily f, IReadOnlyCollection<string>? only = null)
+    {
+        var main = f.MainVariant();
+        var names = f.VariantNames(false).Where(v => only is null || only.Contains(v))
+            .OrderBy(v => v == main ? 0 : 1).ThenBy(v => only is null ? 0 : f.VariantScore(v)).ToList();
+        if (names.Count < 2) return [];
+        return names.Select(v => new DropdownOption(v, v, $"{f.Variants[v].Count} {Fmt.Plural(f.Variants[v].Count, "style", "styles")}")).ToList();
+    }
+
+    // una voce della freccia accanto al nome: la riga mostra quella variante (il nome, invece, apre la famiglia)
+    private void PickVariant(Row r, string v)
+    {
+        Lib.CatalogVariants[r.Family.Name] = v;
+        OnParametersSet();
+    }
+
     private void PickStyle(Row r, string path)
     {
         Lib.CatalogPicks[r.Key] = path;

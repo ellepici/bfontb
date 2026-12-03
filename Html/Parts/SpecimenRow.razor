@@ -1,19 +1,94 @@
+@using System.Globalization
 @* Una riga di prova: intestazione con nome (e, nel catalogo, la tendina dello spessore) e crediti, stella per il confronto, testo nel font *@
 @inherits LazyFont
-<div class="row">
+<div class="row" data-letter="@Letter">
     <div class="meta">
         @if (FamilyLink)
         {
-            <button class="lnk" @onclick="() => Lib.OpenFamily(Family, Anchor)">@(LinkText ?? Family)</button>
+            @* il nome della famiglia, nell'inchiostro (blu solo al passaggio del mouse), in due parti: il nome apre la famiglia (alla variante mostrata),
+               la freccia accanto sceglie quale delle sue varianti mostrare nella riga; l'elenco scende da tutto il pulsante *@
+            <span class="@(HasVariants ? "fam-split has-dd" : "fam-split")" data-menu-anchor>
+                <BbButton Size="ButtonSize.Small" Class="fam-btn" title="Open the family" OnClick="OpenFamily"><span class="fam-name">@(VariantName ?? LinkText ?? Family)</span></BbButton>
+                @if (HasVariants)
+                {
+                    <BbDropdownMenu>
+                        <BbDropdownMenuTrigger AsChild>
+                            <BbButton Size="ButtonSize.Small" Class="fam-caret" Icon="@Ico("expand_more")" AriaLabel="Choose the variant to show" title="Choose the variant to show" />
+                        </BbDropdownMenuTrigger>
+                        <BbDropdownMenuContent Align="PopoverAlign.Start">
+                            @foreach (var o in VariantOptions!)
+                            {
+                                <BbDropdownMenuCheckboxItem CloseOnSelect="true" Checked="@(o.Value == (Variant ?? ""))" CheckedChanged="_ => OnVariant.InvokeAsync(o.Value)">@o.Label@if (o.Note is not null) {<BbDropdownMenuShortcut>@o.Note</BbDropdownMenuShortcut>}</BbDropdownMenuCheckboxItem>
+                            }
+                        </BbDropdownMenuContent>
+                    </BbDropdownMenu>
+                }
+            </span>
         }
         else
         {
+            @* nella pagina della famiglia: il nome dello stile *@
             <b>@(Title ?? Style.Label)</b>
         }
-        @if (StyleOptions is { Count: > 0 })
+        @if (StyleOptions is { Count: > 0 } && (WeightKey is null || StyleOptions.Count > 1))
         {
-            @* lo spessore (lo stile) da mostrare, scelto qui senza entrare nella famiglia *@
-            <Dropdown Class="sm" Options="StyleOptions" Value="@PickValue" Disabled="@(StyleOptions.Count < 2)" OnChange="OnStyle" />
+            @* lo spessore (lo stile) da mostrare, scelto qui senza entrare nella famiglia; in una variante variabile c'è
+               solo se ha più file (es. "Variable" e "Plain Variable"): si sceglie il file, e accanto il peso *@
+            <BbDropdownMenu>
+                <BbDropdownMenuTrigger AsChild>
+                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="row-dd" Disabled="@(StyleOptions.Count < 2)"
+                              Icon="@Ico("expand_more")" IconPosition="IconPosition.End" AriaLabel="Style to show">@StyleLabel</BbButton>
+                </BbDropdownMenuTrigger>
+                <BbDropdownMenuContent Align="PopoverAlign.Start">
+                    @foreach (var o in StyleOptions)
+                    {
+                        <BbDropdownMenuCheckboxItem CloseOnSelect="true" Checked="@(o.Value == PickValue)" CheckedChanged="_ => OnStyle.InvokeAsync(o.Value)">@o.Label@if (o.Note is not null) {<BbDropdownMenuShortcut>@o.Note</BbDropdownMenuShortcut>}</BbDropdownMenuCheckboxItem>
+                    }
+                </BbDropdownMenuContent>
+            </BbDropdownMenu>
+        }
+        @if (WeightKey is not null)
+        {
+            @* variante variabile: i pesi che il font raggiunge (sei, dal più sottile al più spesso) o uno scritto a mano;
+               finché non se ne sceglie uno il testo si anima lungo l'asse (il campo dice l'intervallo) *@
+            <BbInputGroup Class="row-num" style="@($"width:calc({WeightFieldWidth} + 34px)")" @key="@($"wght-{wKey}")">
+                <BbInputGroupInput Value="@FormatWeight(ChosenWeight?.ToString(CultureInfo.InvariantCulture) ?? "")" ValueChanged="OnWeightText"
+                                   AriaLabel="Weight" Disabled="@(WeightOptions.Count == 0)" inputmode="numeric" />
+                <BbInputGroupAddon Align="InputGroupAlign.InlineEnd">
+                    <BbDropdownMenu>
+                        <BbDropdownMenuTrigger AsChild>
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Class="tb-caret" Disabled="@(WeightOptions.Count == 0)" Icon="@Ico("expand_more")" AriaLabel="Weights" />
+                        </BbDropdownMenuTrigger>
+                        <BbDropdownMenuContent Align="PopoverAlign.Start">
+                            @foreach (var o in WeightOptions)
+                            {
+                                <BbDropdownMenuCheckboxItem CloseOnSelect="true" Checked="@(o.Value == ChosenWeight?.ToString(CultureInfo.InvariantCulture))" CheckedChanged="_ => OnWeight(o.Value)">@o.Label</BbDropdownMenuCheckboxItem>
+                            }
+                        </BbDropdownMenuContent>
+                    </BbDropdownMenu>
+                </BbInputGroupAddon>
+            </BbInputGroup>
+        }
+        @if (Formats is { Count: > 1 })
+        {
+            @* il formato dei file (OTF, TTF, WOFF2…): con più formati si sceglie quale vedere *@
+            <BbDropdownMenu>
+                <BbDropdownMenuTrigger AsChild>
+                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="row-dd row-fmt"
+                              Icon="@Ico("expand_more")" IconPosition="IconPosition.End" AriaLabel="File format">@Format</BbButton>
+                </BbDropdownMenuTrigger>
+                <BbDropdownMenuContent Align="PopoverAlign.Start">
+                    @foreach (var f in Formats)
+                    {
+                        <BbDropdownMenuCheckboxItem CloseOnSelect="true" Checked="@(f == Format)" CheckedChanged="_ => OnFormat.InvokeAsync(f)">@f</BbDropdownMenuCheckboxItem>
+                    }
+                </BbDropdownMenuContent>
+            </BbDropdownMenu>
+        }
+        else if (Formats is { Count: 1 })
+        {
+            @* un solo formato: lo dice e basta, nella stessa cornice (spenta, senza freccia) *@
+            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="row-dd row-fmt" Disabled="true" AriaLabel="@($"File format: {Formats[0]}")">@Formats[0]</BbButton>
         }
         <span class="meta-rest">
             @if (Extra is not null)
@@ -25,7 +100,7 @@
                 <span class="cred">@credit</span>
             }
             @* del file si mostra solo il formato; il nome intero resta nel suggerimento al passaggio del mouse *@
-            @if (Style.Format.Length > 0)
+            @if (Style.Format.Length > 0 && Formats is not { Count: > 0 })
             {
                 <span class="fmt" title="@Style.FileName">@Style.Format</span>
             }
@@ -35,8 +110,9 @@
         @if (CanAnimate)
         {
             @* font variabile: il testo passa dal peso più sottile al più spesso e torna indietro, finché non lo si ferma *@
-            <button class="icon-btn" title="@(paused ? "Play the weight animation" : "Pause the weight animation")"
-                    aria-label="@(paused ? "Play the weight animation" : "Pause the weight animation")" @onclick="() => paused = !paused"><Icon Name="@(paused ? "play" : "pause")" /></button>
+            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.IconSmall" Class="row-anim" OnClick="ToggleAnim"
+                      title="@(Still ? "Play the weight animation" : "Pause the weight animation")" AriaLabel="@(Still ? "Play the weight animation" : "Pause the weight animation")"
+                      Icon="@Ico(Still ? "play_arrow" : "pause")" />
         }
     </div>
     <div class="@($"spec {SpecClass}{AnimClass}")" style="@(SpecStyle + AnimStyle)" title="Open the style page: all characters, proof and credits" @ref="specEl" @onclick="Open">@SpecText</div>

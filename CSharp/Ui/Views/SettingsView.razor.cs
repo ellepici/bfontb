@@ -53,7 +53,8 @@ public partial class SettingsView
         ("Readable file names.", "Name each file Family-Weight-Italic, from the names inside the font: “Agipo-Regular.otf”, “Agipo-Bold-Italic.otf”, “ABCMarfaMono-Light.otf”. The family without spaces, the weight in one word (ExtraLight, SemiBold…), “Italic” only for the italics, “Trial” at the end for trial fonts. Apps find fonts by the names inside them, so renaming the files doesn’t break your documents."),
         ("Web fonts in “Web”.", ".woff and .woff2 files go in a “Web” subfolder of their family: the catalog hides them unless you tick “include Web”."),
         ("Everything else in “Extra”.", "Licences, PDFs, specimens and images go in an “Extra” subfolder: the catalog skips it."),
-        ("Duplicates aside, never deleted.", "The same font as both .otf and .ttf, or copies like “Regular (2).otf”: keep one (preferably the .otf) and move the others into “_duplicates” at the top of the folder. The catalog ignores it, so you can delete it calmly later."),
+        ("Duplicates aside, never deleted.", "The same font as both .otf and .ttf, or the same file twice: keep one (preferably the .otf) and move the others into “_duplicates” at the top of the folder. The catalog ignores it, so you can delete it calmly later."),
+        ("Older versions aside too.", "A copy like “Thin-Trial (2).otf” is often the same style downloaded again in a newer version: keep the most recent one with the normal name and move the older one into “_duplicates”. Until you do, the catalog tells them apart by version (“Thin · v1.100”, “Thin · v2.000”) or by the copy mark (“Thin (2)”)."),
         ("Open the folder here.", "If Folder preparation below says “Looks already sorted by family”, you’re done. If not, Font analysis reads the names inside the fonts and suggests how to group them."),
     ];
 
@@ -98,12 +99,17 @@ public partial class SettingsView
         ━━ 4. GROUP BY FAMILY
         4.1 Group by family, not by foundry. Everything that shares the family name goes in the same family folder: "ABC Marfa Mono" and "ABC Marfa Semi Mono" belong in "ABC Marfa", "Neue Haas Grotesk Text" and "Neue Haas Grotesk Display" in "Neue Haas Grotesk".
         4.2 Variants are widths (Condensed, Compressed, Narrow, Extended, Expanded, Wide…), optical sizes (Text, Display, Caption, Subhead, Micro, Poster…), sub-families (Mono, Semi Mono, Sans, Serif, Slab, Rounded, Stencil, Inline…) and variable fonts (their own "<Family> Variable" subfolder; a variable italic goes there too).
+        4.2.1 Each variable font belongs to the variant its own name describes, read from the name table and the file name together: "ABCCameraVariable" → "ABC Camera Variable", "ABCCameraPlainVariable" → "ABC Camera Plain Variable", "ABCDiatypeRoundedMonoVariable" → "ABC Diatype Rounded Mono Variable". A Variable folder holds one variable font (plus its italic, when the italic is a separate file): two different variable fonts are never in the same folder. If the sub-family is sold as a family of its own (ABC Camera Plain next to ABC Camera), its variable goes inside that family.
+        4.2.2 A file whose style name contains an optical size or a width belongs to that variant, even when it sits in the main folder: "AJenson-LightDisplay.otf", "AJenson-Display-Italic.otf" and "AJenson-BoldDisplay.otf" go in "A Jenson Display" (next to "AJensonDisplay-Regular.otf"), not in "A Jenson" next to "AJenson-Light.otf". Rename them as the files of that variant: "AJensonDisplay-Light.otf", "AJensonDisplay-Regular-Italic.otf", "AJensonDisplay-Bold.otf".
         4.3 Weights and italics are NOT variants: Thin, ExtraLight, Light, Regular, Book, Medium, SemiBold, Bold, ExtraBold, Black, Heavy and their Italic or Oblique stay together in the same folder.
         4.4 Folder names: the family name as the foundry writes it, in normal capitalisation ("ABC Marfa", not "ABCMARFA" or "abc marfa"). Keep the foundry prefix only when it is part of the commercial name (ABC, PP, GT, TT…), never add one. No versions, dates, "Trial", "Demo", "OTF", "TTF", "Desktop", "Fonts" or "Webfonts".
         4.5 If my folder already uses a name for a family, keep my name unless it is clearly a mistake, and tell me where my name and the font's name differ.
         4.6 Fonts in the wrong place: a file whose family doesn't match its folder (for example "Syne" inside "Söhne", or "Gza" inside a folder called "Bold") moves to the folder of its own family, created if needed.
         4.7 Loose files at the top of the folder go into their family folder.
         4.8 Folders that hold several unrelated families (a pack, a downloads folder, an old export) are split into one folder per family.
+        4.9 Never leave two fonts with the same style in the same folder. When a folder mixes two series that share the same weights, each series gets its own variant subfolder, named after the family plus what the series adds:
+            - grades, optical sizes and versions marked by a letter or a number glued to the family name: "TabacG1-Bold" and "TabacG2-Bold" → "Tabac G1" and "Tabac G2"; "GrifitoS", "GrifitoM", "GrifitoL" → "Grifito S", "Grifito M", "Grifito L"; "Newsreader9pt" and "Newsreader72pt" → "Newsreader 9pt" and "Newsreader 72pt"; "MierA" and "MierB" → "Mier A" and "Mier B";
+            - an older edition whose files carry another name, often without the foundry prefix: "ProphetTrial-Thin" next to "ABCProphet-Thin", "NeueMontreal-Bold" next to "PPNeueMontreal-Bold". It keeps its own name as a variant ("Prophet" inside "ABC Prophet") unless it is a duplicate (rule 6). The same style with a different usWeightClass or a different number of glyphs (ProphetTrial-Thin 250, ABCProphet-Thin 100) is a different font, not a duplicate.
 
         ━━ 5. FILE NAMES
         5.1 Rename every font file as <Family>-<Weight>[-Italic][-Trial].<ext>, built from the names inside the font:
@@ -115,14 +121,17 @@ public partial class SettingsView
             - "-Trial" or "-Demo" at the very end for trial and demo fonts, so they stay recognisable.
             - Keep the extension, in lower case (.otf, .ttf, .woff, .woff2, .ttc).
         5.2 Never repeat a word: no "HeavyHeavy", "FactorAFactorA", "Bold-Bold". If the family name already contains the width or the optical size, don't add it again.
+        5.2.1 Never leave a copy mark in a final name: no "(2)", "copy", "Kopie", " 2" added by the Finder or the browser when a file was downloaded twice. Decide what the copy is with rule 6, then name it like any other file.
         5.3 If two files would get the same name: identical fonts → duplicates (rule 6); different fonts → add what tells them apart (version, the font's own style word) or leave them as they are and ask me.
         5.4 Rename in two passes (first to temporary names, then to the final ones) so that a chain of renames never overwrites a file.
         5.5 Web fonts follow the same rule inside Web/: "ABCMarfa-Bold.woff2".
 
         ━━ 6. DUPLICATES
-        6.1 Duplicates are: byte-identical files; copies like "Regular (2).otf" or "Regular copy.otf"; the same font in .otf and .ttf; the same font in two folders. Compare the corrected style (rule 3.3), not the raw name: "Americana-Bold.ttf" (style "Regular" inside) and "Americana-Bold.otf" (style "Bold") are the same Bold in two formats.
-        6.2 Keep one in place: the .otf over the .ttf, then the most recent version (name ID 5), then the complete one over a partial copy. Move the others into _duplicates/, keeping their original relative path.
-        6.3 Two files with the same name but a different version or a different number of glyphs are not duplicates: keep both, add the version to the name of the older one, and tell me.
+        6.1 Duplicates are: byte-identical files; the same font in .otf and .ttf; the same font in two folders. Compare the corrected style (rule 3.3), not the raw name: "Americana-Bold.ttf" (style "Regular" inside) and "Americana-Bold.otf" (style "Bold") are the same Bold in two formats.
+        6.2 A copy mark in the file name ("Regular (2).otf", "Regular copy.otf", "Regular 2.otf") does not make a file a duplicate by itself: it is often the same style downloaded again years later, in a newer version. For every pair of files with the same family, variant and corrected style, compare the version (name ID 5), the number of glyphs, the file size and the date.
+        6.3 Same version and same glyphs: it is a duplicate. Keep one in place: the .otf over the .ttf, then the complete one over a partial copy, then the one without a copy mark. Move the others into _duplicates/, keeping their original relative path.
+        6.4 Same style, different versions (e.g. "ABCDiatype-Thin-Trial.otf", version 1.100 from 2022, 44 KB, and "ABCDiatype-Thin-Trial (2).otf", version 2.000 from 2024, 109 KB): keep the most recent version in place with the normal name, whichever file had the copy mark, and move the older versions into _duplicates/, keeping their original relative path and adding the version at the end of the name ("ABCDiatype-Thin-Trial-v1.100.otf"). If the versions can't be compared (missing or equal version strings but different glyphs), keep both in place, add the version or the glyph count to the name of the one that is not the main one, and ask me.
+        6.5 The same name with a different usWeightClass or a different design (another series, rule 4.9) is not a version: it is a different font.
 
         ━━ 7. WHAT YOU DON'T DO
         7.1 Never delete, overwrite or edit files. Never unzip archives: put them in Extra/ and list them.
@@ -131,14 +140,14 @@ public partial class SettingsView
 
         ━━ 8. PROCESS
         8.1 Scan the whole folder first, without changing anything.
-        8.2 Write the plan to _organise_log/plan.csv with the columns: current path, new path, action (move, rename, duplicate, extra, keep), reason, family, variant, style, weight, italic, version.
+        8.2 Write the plan to _organise_log/plan.csv with the columns: current path, new path, action (move, rename, duplicate, older version, extra, keep), reason, family, variant, style, weight, italic, version.
         8.3 Show me a summary and wait for my OK before moving or renaming anything:
             - how many files, families and variants, before and after;
-            - how many files would move, be renamed, go into _duplicates/ or Extra/;
+            - how many files would move, be renamed, go into _duplicates/ (duplicates and older versions counted apart) or Extra/;
             - ten examples of old → new names;
-            - the families you renamed and why (typos, German names, foundry prefixes), the fonts whose style you corrected because the name inside the font was wrong (rule 3.3, with the evidence), the fonts in the wrong folder, the partial copies, the meaningless names, the files you couldn't read, and every case that needs my decision.
+            - the families you renamed and why (typos, German names, foundry prefixes), the fonts whose style you corrected because the name inside the font was wrong (rule 3.3, with the evidence), the fonts in the wrong folder, the folders you split into series (rule 4.9), the older versions you set aside with both version numbers (rule 6.4), the variable fonts you moved to their own variant (rule 4.2.1), the partial copies, the meaningless names, the files you couldn't read, and every case that needs my decision.
         8.4 After my OK, carry out the plan exactly and write _organise_log/moves.csv (old path, new path) as you go, plus a script _organise_log/undo that moves everything back.
-        8.5 At the end, check that every file is still there (same count as at the start), that no two files share a name in the same folder and that no font is left loose at the top. Write _organise_log/report.md and tell me: families, variants and fonts after the change, what went wrong, and what is left for me to decide.
+        8.5 At the end, check that every file is still there (same count as at the start), that no two files share a name in the same folder, that no two fonts share the same style in the same folder, that no final name keeps a copy mark and that no font is left loose at the top. Write _organise_log/report.md and tell me: families, variants and fonts after the change, what went wrong, and what is left for me to decide.
         """;
 
     private bool copied;

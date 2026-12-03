@@ -87,7 +87,16 @@ public static class GlyphReader
                 if (blocks[i].Key is "bE000" or "bF0000")
                     blocks[i] = blocks[i] with { Note = "often the same alternate forms listed further down" };
 
+        // Nel totale non contano i glifi che qui non si mostrano mai: .notdef (il glifo 0, il rettangolo del carattere che manca)
+        // e quelli dei soli caratteri invisibili (spazi, caratteri di controllo e di formato), che sarebbero caselle bianche.
+        // Così "x of the file's y glyphs" conta solo quelli che si potrebbero vedere
+        visible.Remove(0);
+        var blank = new HashSet<int>(cmap.Where(kv => !Visible(kv.Key)).Select(kv => kv.Value)) { 0 };
+        blank.ExceptWith(visible);
+        if (total > 0) total = Math.Max(0, total - blank.Count(g => g < total));
+
         var bounds = GlyphBounds.Create(T);
+        if (metrics is not null && bounds is not null) metrics = Measured(metrics, cmap, bounds);
         return new GlyphSet
         {
             Metrics = metrics, Blocks = blocks, Features = features, TotalGlyphs = total, Reachable = visible.Count, All = all,
@@ -107,6 +116,31 @@ public static class GlyphReader
     }
 
     // ---- misure ----
+
+    /// <summary>
+    /// Le linee del disegno misurate sulle lettere: l'ascendente dove arrivano le aste di b d h k l, il discendente dove
+    /// scendono p e q (il valore di mezzo, così una lettera fuori misura non sposta la linea). Le misure per l'interlinea
+    /// del file (hhea) sono di solito più alte, per far posto agli accenti: disegnate come "Ascender" sembrerebbero sbagliate.
+    /// Altezza delle maiuscole e x-height si misurano su H E I T e x v w z solo se il file non le scrive (OS/2 versione 2 o più).
+    /// </summary>
+    private static GlyphMetrics Measured(GlyphMetrics m, Dictionary<int, int> cmap, GlyphBounds bounds)
+    {
+        int? Median(string chars, Func<InkBox, double> edge)
+        {
+            var v = chars.Where(c => cmap.ContainsKey(c)).Select(c => bounds.Of(cmap[c])).OfType<InkBox>()
+                .Select(b => (int)Math.Round(edge(b) * m.UnitsPerEm)).Order().ToList();
+            return v.Count == 0 ? null : v[v.Count / 2];
+        }
+        var asc = Median("bdhkl", b => b.Top);
+        var desc = Median("pq", b => b.Bottom);
+        return m with
+        {
+            DesignAscender = asc is > 0 ? asc : null,
+            DesignDescender = desc is < 0 ? desc : null,
+            CapHeight = m.CapHeight ?? Median("HEIT", b => b.Top),
+            XHeight = m.XHeight ?? Median("xvwz", b => b.Top),
+        };
+    }
 
     private static GlyphMetrics? ReadMetrics(byte[]? head, byte[]? hhea, byte[]? os2)
     {

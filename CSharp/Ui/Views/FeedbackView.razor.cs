@@ -50,8 +50,8 @@ public partial class FeedbackView
         sending = true;
         StateHasChanged();
         var kind = IsBug ? "Bug" : "Idea";
-        var body = $"{(IsBug ? "What happened" : "Idea")}:\n{message.Trim()}\n";
-        if (IsBug && steps.Trim().Length > 0) body += $"\nSteps:\n{steps.Trim()}\n";
+        var body = $"Description:\n{message.Trim()}\n";
+        if (steps.Trim().Length > 0) body += $"\nSteps:\n{steps.Trim()}\n";
         if (email.Trim().Length > 0) body += $"\nReply to: {email.Trim()}\n";
         if (includeInfo)
         {

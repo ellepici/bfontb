@@ -12,8 +12,11 @@ public partial class Breadcrumbs
     /// <summary>Versione dello stato dell'app (vedi FontLibrary.Version).</summary>
     [Parameter] public int Version { get; set; }
 
-    /// <summary>Un passo del percorso. Counts: accanto c'è il conteggio animato di famiglie e stili (solo il catalogo).</summary>
-    private sealed record Crumb(string Text, Func<Task>? Go = null, string? Note = null, bool Counts = false);
+    /// <summary>
+    /// Un passo del percorso. Go: dove porta il clic (Href: lo stesso indirizzo, per aprirlo in un'altra scheda).
+    /// Counts: accanto c'è il conteggio animato di famiglie e stili (solo il catalogo).
+    /// </summary>
+    private sealed record Crumb(string Text, Func<Task>? Go = null, string? Note = null, bool Counts = false, string? Href = null);
 
     // famiglie e stili che rispondono a filtri e ricerca (numeri animati con NumberFlow, vedi FlowNumber)
     private int CountFamilies, CountStyles;
@@ -23,13 +26,13 @@ public partial class Breadcrumbs
     protected override void OnParametersSet()
     {
         var list = new List<Crumb>();
-        var catalog = new Crumb("Catalog", () => { Lib.ShowCatalog(); return Task.CompletedTask; });
+        var catalog = new Crumb("Catalog", () => { Lib.ShowCatalog(); return Task.CompletedTask; }, Href: FontLibrary.AppBase);
         switch (Lib.IsDemo && !Lib.IsSidePage ? View.Catalog : Lib.View)
         {
             case View.Catalog:
                 list.Add(catalog with { Go = null, Note = CatalogNote(), Counts = Lib.StatusMessage is null && !Lib.IsDemo });
                 break;
-            // nella famiglia e nello stile al catalogo riporta già il pulsante "Back to the catalog": il percorso parte dalla famiglia
+            // nella famiglia e nello stile al catalogo riporta già il pulsante "Catalog": il percorso parte dalla famiglia
             case View.Family:
                 // come la pagina della famiglia: se non ne è stata scelta una, la prima dell'elenco;
                 // accanto, quante varianti, quanti stili e quanti glifi ha (quelli del suo file più completo)
@@ -40,7 +43,7 @@ public partial class Breadcrumbs
                 }
                 break;
             case View.Style when Lib.CurrentStyle is { } r:
-                list.Add(new Crumb(r.Family.Name, () => { Lib.OpenFamily(r.Family.Name); return Task.CompletedTask; }));
+                list.Add(new Crumb(r.Family.Name, () => { Lib.OpenFamily(r.Family.Name); return Task.CompletedTask; }, Href: FontLibrary.FamilyUrl(r.Family.Name)));
                 if (r.Variant != r.Family.Name) list.Add(new Crumb(r.Variant));
                 list.Add(new Crumb(r.Style.Label));
                 break;
@@ -74,7 +77,11 @@ public partial class Breadcrumbs
         return parts.Count == 0 ? null! : string.Join(" · ", parts);
     }
 
-    /// <summary>"12 variants · 220 styles · 1,034 glyphs": nell'ordine variante, stile, glifi (quelli del file che ne ha di più).</summary>
+    /// <summary>
+    /// "12 variants · 220 styles · up to 1,034 glyphs": nell'ordine variante, stile, glifi del file che ne ha di più.
+    /// I glifi si conoscono solo dei file già letti, quindi il numero può crescere mentre si scorre: "up to" dice che è
+    /// il massimo per file, non un totale; con un solo stile è il numero del suo file e basta.
+    /// </summary>
     private static string FamilyNote(TypeFamily f)
     {
         int variants = f.VariantNames(false).Count(), styles = f.Count(false);
@@ -84,15 +91,22 @@ public partial class Breadcrumbs
             $"{Fmt.N(styles)} {Fmt.Plural(styles, "style", "styles")}",
         };
         if (f.Styles(false).Select(s => s.Info?.Glyphs ?? 0).DefaultIfEmpty(0).Max() is > 0 and var glyphs)
-            parts.Add($"{Fmt.N(glyphs)} {Fmt.Plural(glyphs, "glyph", "glyphs")}");
+            parts.Add($"{(styles > 1 ? "up to " : "")}{Fmt.N(glyphs)} {Fmt.Plural(glyphs, "glyph", "glyphs")}");
         return string.Join(" · ", parts);
     }
 
-    /// <summary>"Back to the catalog", "Back to ABC Marfa"…: dove riporta il pulsante delle impostazioni.</summary>
+    /// <summary>
+    /// Dove riporta il pulsante con la freccia nelle impostazioni, nei crediti e nelle segnalazioni: solo il nome della pagina,
+    /// come "Catalog" nella famiglia e nello stile ("Catalog", "ABC Marfa", "ABC Marfa Bold").
+    /// </summary>
     private string BackLabel => Lib.ViewBeforeSettings switch
     {
-        View.Family when Lib.CurrentFamily is { } f => $"Back to {f}",
-        View.Style when Lib.CurrentStyle is { } r => $"Back to {r.Family.Name} {r.Style.Label}",
-        _ => "Back to the catalog",
+        View.Family when Lib.CurrentFamily is { } f => f,
+        View.Style when Lib.CurrentStyle is { } r => $"{r.Family.Name} {r.Style.Label}",
+        _ => "Catalog",
     };
+
+    // il suggerimento del pulsante: per esteso, con il tasto che fa la stessa cosa
+    private string BackTitle => Lib.ViewBeforeSettings is View.Family or View.Style && BackLabel != "Catalog"
+        ? $"Back to {BackLabel} (Esc)" : "Back to the catalog (Esc)";
 }

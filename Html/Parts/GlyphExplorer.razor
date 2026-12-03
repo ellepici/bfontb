@@ -27,17 +27,19 @@
         </div>
         </div>
         <div class="gx-info">
-            <button class="gx-nav" aria-label="Previous character" @onclick="() => Step(-1)"><Icon Name="arrow--left" /></button>
+            <button class="gx-nav" aria-label="Previous character" @onclick="() => Step(-1)"><Icon Name="arrow_back" /></button>
             <div class="gx-what">
                 <div><b>@SelCode</b> <span>@SelCategory</span></div>
                 <div class="gx-grp">@SelGroup</div>
             </div>
-            <button class="gx-nav" aria-label="Next character" @onclick="() => Step(1)"><Icon Name="arrow--right" /></button>
+            <button class="gx-nav" aria-label="Next character" @onclick="() => Step(1)"><Icon Name="arrow_forward" /></button>
         </div>
     </div>
 
     <div class="gx-list">
         @* il riassunto (caratteri, forme alternative, glifi) è sotto il nome dello stile, in StyleView *@
+        @* prima le funzioni OpenType, una scheda ciascuna (prima → dopo); le loro forme una per una sono in fondo *@
+        <FeatureCards Features="Data.Features" Has="Encoded" Css="@Css" OnPick="Pick" />
         @foreach (var g in Data.Blocks)
         {
             <GlyphGroupView Group="g" Css="@Css" SelectedId="@(Sel?.Id ?? -1)" OnPick="Pick" FontPrefix="@CanvasPrefix" FontFamily="@CanvasFamily" Ink="Data.Ink" />

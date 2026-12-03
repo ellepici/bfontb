@@ -1,0 +1,25 @@
+@* Una tendina Blazor Blueprint con un valore da scegliere (pagina dello stile: variante e stile).
+   Nel pulsante ci sono tutte le scelte una sopra l'altra e si vede quella attuale: è largo quanto la più lunga e non cambia misura *@
+<BbDropdownMenu>
+    <BbDropdownMenuTrigger AsChild>
+        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="row-dd pick-dd" Disabled="Disabled"
+                  Icon="@Icon.Of("expand_more")" IconPosition="IconPosition.End" AriaLabel="@($"{What}: {CurrentLabel}")">
+            <span class="steady">
+                @foreach (var o in Options)
+                {
+                    <span class="@(o.Value == Value ? "on" : null)" aria-hidden="@(o.Value == Value ? null : "true")">@o.Label</span>
+                }
+                @if (!KnownValue)
+                {
+                    <span class="on">@Value</span>
+                }
+            </span>
+        </BbButton>
+    </BbDropdownMenuTrigger>
+    <BbDropdownMenuContent Align="PopoverAlign.Start">
+        @foreach (var o in Options)
+        {
+            <BbDropdownMenuCheckboxItem CloseOnSelect="true" Checked="@(o.Value == Value)" CheckedChanged="_ => OnChange.InvokeAsync(o.Value)">@o.Label@if (o.Note is not null) {<BbDropdownMenuShortcut>@o.Note</BbDropdownMenuShortcut>}</BbDropdownMenuCheckboxItem>
+        }
+    </BbDropdownMenuContent>
+</BbDropdownMenu>

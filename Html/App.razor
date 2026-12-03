@@ -3,104 +3,166 @@
     @* Testata su due righe: a sinistra il logo (tre parole alte quanto le due righe), a destra
        1) testo di prova con i testi pronti e il menu; 2) spessore, corsivo, corpo, spaziatura e colori *@
     <header>
-        <h1 class="logo" aria-label="B(efore) Font B(ook)">
-            <span>b<span class="dim">efore</span></span>
-            <span>font</span>
-            <span>b<span class="dim">ook</span></span>
+        @* il logo riporta alla pagina di presentazione ("/", fuori dall'app: la si ricarica, come un link normale) *@
+        <h1 class="logo">
+            <a href="/" target="_top" aria-label="B(efore) Font B(ook): home page" title="Home page">
+                <span>b<span class="dim">efore</span></span>
+                <span>font</span>
+                <span>b<span class="dim">ook</span></span>
+            </a>
         </h1>
         <div class="hrow hrow-top">
             @if (!Lib.IsSidePage)
             {
-                @* il testo di prova e, dentro lo stesso riquadro a sinistra, i testi pronti (Pangram, Alphabet…) *@
-                <div class="sample-box">
-                    <span id="lbl-preset" class="sr-only">Preset</span>
-                    <Dropdown Class="in-box" Steady="true" Options="PresetOptions" Value="@CurrentPreset" OnChange="UsePresetNamed" LabelledBy="lbl-preset" />
-                    <input class="sample-input" id="sample" aria-label="Sample text" value="@SampleBoxValue" @oninput="OnSampleInput" />
+                @* il testo di prova (Blazor Blueprint: InputGroup). Vuoto mostra il pangram, che è anche il testo dei caratteri:
+                   un clic e si scrive subito il proprio. A destra, solo mentre c'è un testo scritto, il pulsante per tornare al pangram.
+                   Senza una cartella aperta è spento (inert: niente clic né tastiera), fino alla scelta *@
+                <div class="sample-row" inert="@Lib.IsDemo">
+                    <BbInputGroup Class="sample-field">
+                        <BbInputGroupInput Id="sample" AriaLabel="Sample text" Value="@SampleBoxValue" ValueChanged="OnSampleChanged"
+                                           UpdateTiming="UpdateTiming.Immediate" Placeholder="@FontLibrary.Presets["Pangram"]" />
+                        @if (SampleBoxValue.Length > 0)
+                        {
+                            @* compare solo con un testo scritto: grigia, blu al passaggio del mouse; riporta il pangram *@
+                            <BbInputGroupAddon Align="InputGroupAlign.InlineEnd">
+                                <BbInputGroupButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Icon="@Ico("restart_alt")" AriaLabel="Back to the pangram"
+                                                    Class="sample-reset" OnClick="ResetSample" title="Back to the pangram" />
+                            </BbInputGroupAddon>
+                        }
+                    </BbInputGroup>
                 </div>
             }
             <div class="hacts">
                 @* la scelta della cartella: il campo resta sempre nella pagina, lo aprono il pulsante della cartella qui accanto e i pulsanti nelle pagine *@
                 <input type="file" id="pick" webkitdirectory directory multiple hidden @ref="pickInput" />
+                @* chiaro o scuro (DarkModeToggle di Blazor Blueprint, solo l'icona: sole o luna), tra il testo di prova e la cartella.
+                   All'inizio segue il sistema; un clic sceglie l'altro aspetto e lo ricorda (vedi OnThemeChanged) *@
+                <BbDarkModeToggle Variant="ButtonVariant.Outline" Size="ButtonSize.IconSmall" LightIcon="@Ico("light_mode")" DarkIcon="@Ico("dark_mode")" />
                 @* la cartella aperta, a sinistra del menu: un clic la cambia *@
                 <FolderButton Version="Lib.Version" />
-                @* menu: cartella, impostazioni, chiaro/scuro, pagine e link social *@
-                <div class="menu">
-                    <button class="btn ghost menu-btn" aria-haspopup="true" aria-expanded="@(menuOpen ? "true" : "false")" @onclick="ToggleMenu"><Icon Name="menu" /> Menu</button>
-                    @if (menuOpen)
-                    {
-                        <div class="dd-back" @onclick="CloseMenu"></div>
-                        <div class="menu-pop" role="menu" @onkeydown="OnMenuKey">
-                            @* chiaro o scuro: all'inizio segue il sistema (si accende quello in uso), poi resta la scelta fatta *@
-                            <div class="menu-theme">
-                                <span class="menu-k">Appearance</span>
-                                <div class="seg theme-switch" role="group" aria-label="Appearance">
-                                    @foreach (var (value, icon, label) in Themes)
-                                    {
-                                        <button data-t="@value" aria-pressed="@(Lib.Theme == value ? "true" : "false")" title="@label" @onclick="() => Lib.SetThemeAsync(value)"><Icon Name="@icon" /> @label</button>
-                                    }
-                                </div>
-                            </div>
-                            <div class="menu-sep" role="separator"></div>
-                            <button role="menuitem" class="menu-item" aria-current="@(Lib.View == View.Settings ? "true" : null)" @onclick="MenuSettings">
-                                <Icon Name="settings" /> @(Lib.View == View.Settings ? "Close settings" : "Settings")
-                            </button>
-                            <div class="menu-sep" role="separator"></div>
-                            <button role="menuitem" class="menu-item" aria-current="@(Lib.View == View.Credits ? "true" : null)" @onclick="() => MenuPage(View.Credits)"><Icon Name="information" /> Credits</button>
-                            <button role="menuitem" class="menu-item" aria-current="@(IsFeedback(FeedbackKind.Bug) ? "true" : null)" @onclick="() => MenuFeedback(FeedbackKind.Bug)"><Icon Name="debug" /> Report a bug</button>
-                            <button role="menuitem" class="menu-item" aria-current="@(IsFeedback(FeedbackKind.Feature) ? "true" : null)" @onclick="() => MenuFeedback(FeedbackKind.Feature)"><Icon Name="idea" /> Suggest a feature</button>
-                            <div class="menu-sep" role="separator"></div>
-                            <div class="menu-k">Follow</div>
-                            @foreach (var (name, icon, url) in Social)
-                            {
-                                <a role="menuitem" class="menu-item" href="@url" target="_blank" rel="noopener" @onclick="CloseMenu"><Icon Name="@icon" /> @name</a>
-                            }
-                        </div>
-                    }
-                </div>
+                @* menu: impostazioni, pagine e link social. È il DropdownMenu di Blazor Blueprint nella forma
+                   predefinita (pulsante Outline, riquadro, etichette, separatori); le icone restano le nostre (Material Symbols e Phosphor) *@
+                <BbDropdownMenu>
+                    <BbDropdownMenuTrigger AsChild>
+                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="menu-btn" Icon="@Ico("menu")">Menu</BbButton>
+                    </BbDropdownMenuTrigger>
+                    <BbDropdownMenuContent Align="PopoverAlign.Start">
+                        <BbDropdownMenuItem OnClick="MenuSettings" aria-current="@(Lib.View == View.Settings ? "true" : null)" Icon="@Ico("settings")">@(Lib.View == View.Settings ? "Close settings" : "Settings")</BbDropdownMenuItem>
+                        <BbDropdownMenuSeparator />
+                        <BbDropdownMenuItem OnClick="() => Lib.OpenPage(View.Credits)" aria-current="@(Lib.View == View.Credits ? "true" : null)" Icon="@Ico("info")">Credits</BbDropdownMenuItem>
+                        <BbDropdownMenuItem OnClick="() => Lib.OpenFeedback(FeedbackKind.Bug)" aria-current="@(IsFeedback(FeedbackKind.Bug) ? "true" : null)" Icon="@Ico("bug_report")">Report a bug</BbDropdownMenuItem>
+                        <BbDropdownMenuItem OnClick="() => Lib.OpenFeedback(FeedbackKind.Feature)" aria-current="@(IsFeedback(FeedbackKind.Feature) ? "true" : null)" Icon="@Ico("lightbulb")">Suggest a feature</BbDropdownMenuItem>
+                        <BbDropdownMenuSeparator />
+                        <BbDropdownMenuLabel>Follow</BbDropdownMenuLabel>
+                        @foreach (var (name, icon, url) in Social)
+                        {
+                            <BbDropdownMenuItem Href="@url" Target="_blank" rel="noopener" Icon="@Ico(icon)">@name</BbDropdownMenuItem>
+                        }
+                    </BbDropdownMenuContent>
+                </BbDropdownMenu>
             </div>
         </div>
         @if (!Lib.IsSidePage)
         {
         <div class="hrow hrow-filters">
-            @* la riga sotto, in quest'ordine: spessore e corsivo, corpo, spaziatura, colore del testo, scambio, colore dello sfondo
+            @* la riga sotto, a gruppi separati da un filetto, come i pannelli dei programmi di impaginazione:
+               stile del font (spessore, corsivo) | misura e spaziatura (corpo; tracking e kerning) | colore (testo, scambio, sfondo);
+               poi Clear; in fondo a destra la sillabazione, che riguarda la composizione della riga e non le lettere
                (i font per il web sono un filtro a sinistra, "Web") *@
-            <div class="controls">
-                @* le etichette dei comandi sono icone Carbon (il nome resta per i lettori di schermo e nel suggerimento) *@
-                @if (!Lib.IsDemo)
-                {
-                    @* spessore e corsivo di tutto il catalogo (le righe con uno stile scelto a mano restano come sono);
-                       restano anche nelle pagine delle famiglie e degli stili, come i filtri: Italic sfoltisce anche l'indice a sinistra *@
-                    <div class="ctl">
-                        @* con il filtro Variable acceso lo spessore non si sceglie: i variabili lo animano da soli, dal più sottile al più spesso *@
-                        <span id="lbl-weight" class="@(WeightOff ? "ctl-ico off" : "ctl-ico")" title="@WeightTitle"><Icon Name="text--bold" /><span class="sr-only">Weight</span></span>
-                        <Dropdown Steady="true" Options="WeightOptions" Value="@Lib.Weight.ToString()" OnChange="OnWeight" NotifySame="true" LabelledBy="lbl-weight" Disabled="WeightOff" />
-                        @* nella pagina di uno stile spessore, corsivo, corpo e (sui caratteri) spaziatura non hanno effetto: spenti *@
-                        <button class="tog-btn ico" aria-pressed="@(Lib.Italic ? "true" : "false")" aria-label="Italic" disabled="@StyleOff"
-                                title="@(StyleOff ? "Italic: not used on the style page" : "Italic: the catalog in italics, only the families that have them")"
-                                @onclick="() => Lib.SetItalicAsync(!Lib.Italic)"><Icon Name="text--italic" /></button>
-                    </div>
-                }
+            <div class="controls" inert="@Lib.IsDemo">
+                @* le etichette dei comandi sono icone Material Symbols (il nome resta per i lettori di schermo e nel suggerimento) *@
+                @* sempre presenti, anche prima di aprire una cartella (spenti: non c'è ancora niente da cambiare),
+                   così la barra non cambia forma quando i font arrivano *@
+                @* spessore e corsivo di tutto il catalogo (le righe con uno stile scelto a mano restano come sono);
+                   restano anche nelle pagine delle famiglie e degli stili, come i filtri: Italic sfoltisce anche l'indice a sinistra *@
+                @* i comandi sono componenti Blazor Blueprint (menu, interruttori, campi), grandi 3/4 di quelli della riga sopra *@
                 <div class="ctl">
-                    <span id="lbl-size" class="@(StyleOff ? "ctl-ico off" : "ctl-ico")" title="@(StyleOff ? "Size: not used on the style page" : "Size")"><Icon Name="text--scale" /><span class="sr-only">Size</span></span>
-                    <Dropdown Editable="true" Options="SizeOptions" Value="@Lib.Size.ToString()" OnChange="OnSize" Parse="ParseSize" Suffix="pt" InputWidth="2.4em" InputMode="decimal" LabelledBy="lbl-size" Disabled="StyleOff" />
+                    @* con il filtro Variable acceso lo spessore non si sceglie: i variabili lo animano da soli, dal più sottile al più spesso *@
+                    <span id="lbl-weight" class="@(WeightOff ? "ctl-ico off" : "ctl-ico")" title="@WeightTitle"><Icon Name="format_bold" /><span class="sr-only">Weight</span></span>
+                    @* scegliere di nuovo lo spessore già in uso vale anche per le righe con uno stile scelto a mano: per questo voci a
+                       spunta (rispondono anche sulla voce già scelta) e non a pallino *@
+                    <BbDropdownMenu>
+                        <BbDropdownMenuTrigger AsChild>
+                            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="tb-dd tb-weight" Disabled="WeightOff"
+                                      Icon="@Ico("expand_more")" IconPosition="IconPosition.End" aria-labelledby="lbl-weight">@WeightLabel</BbButton>
+                        </BbDropdownMenuTrigger>
+                        <BbDropdownMenuContent Align="PopoverAlign.Start">
+                            @foreach (var (value, name) in FontLibrary.Weights)
+                            {
+                                <BbDropdownMenuCheckboxItem CloseOnSelect="true" Checked="@(Lib.Weight == value)" CheckedChanged="_ => Lib.SetWeightAsync(value)">@name<BbDropdownMenuShortcut>@value</BbDropdownMenuShortcut></BbDropdownMenuCheckboxItem>
+                            }
+                        </BbDropdownMenuContent>
+                    </BbDropdownMenu>
+                    @* fuori dal catalogo spessore e corsivo non hanno effetto; nella pagina di uno stile nemmeno corpo e (sui caratteri) spaziatura: spenti *@
+                    <BbToggle Variant="ToggleVariant.Outline" Size="ToggleSize.Small" Pressed="Lib.Italic" PressedChanged="Lib.SetItalicAsync"
+                              Disabled="ItalicOff" aria-label="Italic" title="@ItalicTitle"><Icon Name="format_italic" /></BbToggle>
+                </div>
+                <span class="ctl-sep" aria-hidden="true"></span>
+                <div class="ctl">
+                    @* il corpo: si scrive (48, "48 pt", 10,5 arrotondato) o si sceglie dall'elenco della freccia *@
+                    <span id="lbl-size" class="@(StyleOff ? "ctl-ico off" : "ctl-ico")" title="@(StyleOff ? "Size: not used on the style page" : "Size")"><Icon Name="format_size" /><span class="sr-only">Size</span></span>
+                    <BbInputGroup Class="tb-num tb-size" @key="@($"size-{numKey}")">
+                        <BbInputGroupInput Value="@Lib.Size.ToString()" ValueChanged="OnSizeText" AriaLabel="Size, in points" Disabled="StyleOff" inputmode="decimal" />
+                        <BbInputGroupAddon Align="InputGroupAlign.InlineEnd">
+                            <BbInputGroupText>pt</BbInputGroupText>
+                            <BbDropdownMenu>
+                                <BbDropdownMenuTrigger AsChild>
+                                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Class="tb-caret" Disabled="StyleOff" Icon="@Ico("expand_more")" AriaLabel="Sizes" />
+                                </BbDropdownMenuTrigger>
+                                <BbDropdownMenuContent Align="PopoverAlign.Start">
+                                    @foreach (var s in FontLibrary.Sizes)
+                                    {
+                                        <BbDropdownMenuCheckboxItem CloseOnSelect="true" Checked="@(Lib.Size == s)" CheckedChanged="_ => Lib.SetSizeAsync(s)">@s pt</BbDropdownMenuCheckboxItem>
+                                    }
+                                </BbDropdownMenuContent>
+                            </BbDropdownMenu>
+                        </BbInputGroupAddon>
+                    </BbInputGroup>
                 </div>
                 <div class="ctl">
-                    <span id="lbl-track" class="@(TrackOff ? "ctl-ico off" : "ctl-ico")" title="@(TrackOff ? "Tracking: used only in Proof" : "Tracking")"><Icon Name="text--tracking" /><span class="sr-only">Tracking</span></span>
-                    <Dropdown Editable="true" Options="TrackOptions" Value="@Lib.Tracking.ToString()" OnChange="OnTrack" Parse="ParseTracking" Format="FormatTracking" InputWidth="3.2em" LabelledBy="lbl-track" Disabled="TrackOff" />
+                    @* la spaziatura (tracking) in millesimi di em: −50, 0, +25, scritta o scelta *@
+                    <span id="lbl-track" class="@(TrackOff ? "ctl-ico off" : "ctl-ico")" title="@(TrackOff ? "Tracking: used only in Proof" : "Tracking")"><Icon Name="format_letter_spacing_wide" /><span class="sr-only">Tracking</span></span>
+                    <BbInputGroup Class="tb-num tb-track" @key="@($"track-{numKey}")">
+                        <BbInputGroupInput Value="@TrackLabel(Lib.Tracking)" ValueChanged="OnTrackText" AriaLabel="Tracking, in thousandths of an em" Disabled="TrackOff" />
+                        <BbInputGroupAddon Align="InputGroupAlign.InlineEnd">
+                            <BbDropdownMenu>
+                                <BbDropdownMenuTrigger AsChild>
+                                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Class="tb-caret" Disabled="TrackOff" Icon="@Ico("expand_more")" AriaLabel="Tracking steps" />
+                                </BbDropdownMenuTrigger>
+                                <BbDropdownMenuContent Align="PopoverAlign.Start">
+                                    @foreach (var t in FontLibrary.TrackingSteps)
+                                    {
+                                        <BbDropdownMenuCheckboxItem CloseOnSelect="true" Checked="@(Lib.Tracking == t)" CheckedChanged="_ => Lib.SetTrackingAsync(t)">@TrackLabel(t)</BbDropdownMenuCheckboxItem>
+                                    }
+                                </BbDropdownMenuContent>
+                            </BbDropdownMenu>
+                        </BbInputGroupAddon>
+                    </BbInputGroup>
+                    @* la crenatura (kerning) del font: accesa di norma, spenta si vedono le lettere senza le correzioni delle coppie *@
+                    <BbToggle Variant="ToggleVariant.Outline" Size="ToggleSize.Small" Pressed="Lib.Kerning" PressedChanged="Lib.SetKerningAsync" Disabled="TrackOff" aria-label="Kerning"
+                              title="@(TrackOff ? "Kerning: used only in Proof" : Lib.Kerning ? "Kerning on: the letter pairs as the font spaces them" : "Kerning off: the letters without the font's pair spacing")"><Icon Name="format_letter_spacing_2" /></BbToggle>
                 </div>
+                <span class="ctl-sep" aria-hidden="true"></span>
                 <div class="ctl">
                     @* i colori, separati: testo e sfondo, ognuno con la sua icona (dentro, il colore scelto) *@
                     <ColorMenu Version="Lib.Version" Ink="true" />
-                    @* in mezzo alle due tendine: scambia i colori del testo e dello sfondo *@
-                    <button type="button" class="cm-swap" title="Swap text and background colors" aria-label="Swap text and background colors"
-                            @onclick="Lib.SwapColorsAsync"><Icon Name="renew--alt" /></button>
+                    @* in mezzo ai due colori: scambia i colori del testo e dello sfondo (solo l'icona, grigia; blu al passaggio del mouse) *@
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Class="tb-swap" Icon="@Ico("swap_horiz")"
+                              AriaLabel="Swap text and background colors" title="Swap text and background colors" OnClick="Lib.SwapColorsAsync" />
                     <ColorMenu Version="Lib.Version" Ink="false" />
                 </div>
                 @if (Lib.ProofControlsChanged)
                 {
-                    @* come "Clear" accanto alle caratteristiche: riporta corpo, spessore, corsivo, spaziatura e colori a quelli di partenza *@
-                    <button class="lnk ctl-clear" @onclick="Lib.ClearProofControlsAsync">Clear</button>
+                    @* subito dopo i colori, come "Clear" accanto alle caratteristiche: riporta corpo, spessore, corsivo, spaziatura,
+                       crenatura, sillabazione e colori a quelli di partenza *@
+                    <BbButton Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="tb-clear" OnClick="Lib.ClearProofControlsAsync">Clear</BbButton>
                 }
+                @* in fondo a destra, da sola: la sillabazione *@
+                <div class="ctl ctl-end">
+                    @* la sillabazione: accesa (di norma), le parole lunghe si dividono in sillabe a fine riga, con il trattino; spenta, vanno a capo intere *@
+                    <BbToggle Variant="ToggleVariant.Outline" Size="ToggleSize.Small" Pressed="Lib.Hyphenate" PressedChanged="Lib.SetHyphenateAsync" Disabled="TrackOff" aria-label="Hyphenation"
+                              title="@(TrackOff ? "Hyphenation: used only in Proof" : Lib.Hyphenate ? "Hyphenation on: long words split into syllables, with a hyphen, at the end of the line" : "Hyphenation off: words wrap whole")"><Icon Name="wrap_text" /></BbToggle>
+                </div>
             </div>
         </div>
         }
@@ -127,22 +189,10 @@
                     @* i numeri scorrono alle cifre nuove quando cambiano (ricerca, altri filtri), come nel resto del sito *@
                     @foreach (var chip in TraitChips)
                     {
-                        <button @key="chip.Trait" class="chip" aria-pressed="@(chip.Active ? "true" : "false")" disabled="@(chip.Count == 0 && !chip.Active)" @onclick="() => Lib.ToggleFilterAsync(chip.Trait)">
-                            @if (chip.Active)
-                            {
-                                <Icon Name="checkmark" Class="chip-check" />
-                            }
-                            @chip.Label <span class="n"><FlowNumber Value="chip.Count" /></span>
-                        </button>
+                        <FilterChip @key="chip.Trait" Label="@chip.Label" Count="chip.Count" Active="chip.Active" OnClick="() => Lib.ToggleFilterAsync(chip.Trait)" />
                     }
                     @* i font per il web (woff, woff2): acceso, il catalogo mostra solo loro *@
-                    <button class="chip" aria-pressed="@(Lib.WebOnly ? "true" : "false")" disabled="@(WebCount == 0 && !Lib.WebOnly)" title="Only the web fonts (woff, woff2)" @onclick="ToggleWeb">
-                        @if (Lib.WebOnly)
-                        {
-                            <Icon Name="checkmark" Class="chip-check" />
-                        }
-                        Web <span class="n"><FlowNumber Value="WebCount" /></span>
-                    </button>
+                    <FilterChip Label="Web" Count="WebCount" Active="Lib.WebOnly" Title="Only the web fonts (woff, woff2)" OnClick="ToggleWeb" />
                 </div>
                 @if (Lib.Filters != FontTrait.None || Lib.WebOnly)
                 {
@@ -152,7 +202,7 @@
                 {
                     @* i filtri finora leggono solo i nomi: un'icona info spiega cosa vuol dire e porta all'analisi *@
                     <span class="info-tip">
-                        <button class="info-btn" aria-label="About these filters" aria-describedby="tip-traits"><Icon Name="information" /></button>
+                        <button class="info-btn" aria-label="About these filters" aria-describedby="tip-traits"><Icon Name="info" /></button>
                         <span class="tip" role="tooltip" id="tip-traits">
                             <b>Based on names only.</b>
                             For now the filters read just the font and folder names, for example “Serif” or “Mono” in “Plex Mono”,
@@ -166,20 +216,47 @@
             <div class="sample-box search-box">
                 <input type="search" id="q" class="sample-input" placeholder="Search family or variant" aria-label="Search family" value="@Lib.Query" @oninput="OnQueryInput" />
             </div>
+            @* a sinistra dell'elenco l'alfabeto: un clic porta alle famiglie che iniziano con quella lettera (spente le lettere senza famiglie);
+               si accende la lettera di ciò che si sta guardando: la decide bfontb.js (azUpdate) *@
+            <div class="ix">
+            <nav class="az" aria-label="Jump to a letter">
+                @foreach (var l in Alphabet)
+                {
+                    <button type="button" data-letter="@l" disabled="@(!Letters.Contains(l))" aria-label="@($"Families starting with {l}")">@l</button>
+                }
+            </nav>
             <ul class="fam-list">
                 @foreach (var row in IndexRows)
                 {
                     @if (row.Letter is not null)
                     {
-                        <li class="letter" aria-hidden="true">@row.Letter</li>
+                        <li class="letter" data-section="@row.Letter" aria-hidden="true">@row.Letter</li>
                     }
-                    <li>
-                        <button aria-current="@IsCurrent(row.Family)" @onclick="() => PickFamily(row.Family)">
-                            <span>@row.Family.Name</span><span class="n">@Lib.ShownCount(row.Family)</span>
-                        </button>
-                        @if (OpenVariants(row.Family) is { Count: > 0 } variants)
+                    var multi = HasVariants(row.Family);
+                    var open = multi && IsExpanded(row.Family);
+                    <li data-letter="@FontLibrary.LetterOf(row.Family.Name)" class="@(open ? "open" : null)">
+                        @* una super famiglia (con più varianti): il numero di stili sta in un pulsante a parte, accanto al nome; al passaggio
+                           diventa la freccia della tendina, come nella barra degli strumenti. Un clic lì apre le varianti sotto il nome
+                           (la freccia si gira in su), un clic sul nome apre la famiglia. Le altre famiglie: un solo pulsante, con il numero. *@
+                        <div class="@(multi ? "fam-row multi" : "fam-row")">
+                            <button aria-current="@IsCurrent(row.Family)" @onclick="() => PickFamily(row.Family)">
+                                <span>@row.Family.Name</span>
+                                @if (!multi)
+                                {
+                                    <span class="n">@Lib.ShownCount(row.Family)</span>
+                                }
+                            </button>
+                            @if (multi)
+                            {
+                                <button type="button" class="fam-tog" aria-expanded="@(open ? "true" : "false")" aria-label="@($"Variants of {row.Family.Name}")"
+                                        title="@(open ? "Hide variants" : "Show variants")" @onclick="() => ToggleVariants(row.Family)">
+                                    <span class="n">@Lib.ShownCount(row.Family)</span><Icon Name="expand_more" />
+                                </button>
+                            }
+                        </div>
+                        @if (open && VariantList(row.Family) is { Count: > 0 } variants)
                         {
-                            @* le varianti (sottofamiglie) della famiglia aperta, rientrate sotto il suo nome *@
+                            @* le varianti (sottofamiglie), rientrate sotto il suo nome *@
                             <ul class="var-list" aria-label="@($"Variants of {row.Family.Name}")">
                                 @foreach (var (name, count) in variants)
                                 {
@@ -194,10 +271,12 @@
                     </li>
                 }
             </ul>
+            </div>
         }
     </aside>
     }
 
+    @* la colonna è un foglio bianco (--sheet), percorso compreso, in tutte le pagine (layout.css) *@
     <main class="@(Lib.View == View.Style ? "locked" : null)">
         <Breadcrumbs Version="Lib.Version" />
         @* Solo questa parte scorre: la barra di scorrimento parte sotto il percorso, dove iniziano i font *@
@@ -210,7 +289,7 @@
                     Families, corrections and analysed credits are all here; reconnect the folder to see the typefaces.
                     The browser asks you to pick it again after every reload.
                 </p>
-                <label class="btn" for="pick"><Icon Name="folder--open" /> Reconnect the folder</label>
+                <label class="btn" for="pick"><Icon Name="folder_open" /> Reconnect the folder</label>
             </div>
         }
         @* senza cartella si vede solo la zona in cui trascinarla (nel catalogo), tranne le impostazioni *@
@@ -226,4 +305,6 @@
         </div>
     </main>
 </div>
+@* dove compaiono i riquadri di Blazor Blueprint (menu, finestre): sopra tutta la pagina *@
+<BbPortalHost />
 

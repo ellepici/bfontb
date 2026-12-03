@@ -41,6 +41,12 @@ public partial class Dropdown
     /// </summary>
     [Parameter] public bool Steady { get; set; }
 
+    /// <summary>Solo la freccia: il pulsante non scrive la scelta (la dice a chi legge lo schermo). Per i pulsanti doppi,
+    /// come il nome della famiglia nel catalogo, dove il nome è un pulsante a sé.</summary>
+    [Parameter] public bool CaretOnly { get; set; }
+    /// <summary>Il nome del pulsante per chi legge lo schermo, quando non scrive la scelta (CaretOnly).</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
     private bool KnownValue => Options.Any(o => o.Value == Value);
 
     /// <summary>Dal testo scritto al valore (già nei limiti); null se non vuol dire niente: si torna al valore di prima.</summary>

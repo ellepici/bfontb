@@ -12,26 +12,21 @@ else
         <div class="sv-title">
             <div class="sv-name">
                 <h2>@(Ref.Variant is "Web" ? family : Ref.Variant) <span>@ShownLabel(style)</span></h2>
-                @* accanto al nome, sulla destra: il file e il suo peso *@
-                <span class="sv-file">@FileLine(style)</span>
-                <div class="sv-acts">
-                    @* i crediti si aprono come le altre tendine: il riquadro esce dal pulsante, in un'unica forma (vedi mergedPops in bfontb.js);
-                       si chiude con un clic fuori, con Esc o di nuovo sul pulsante, e resta aperto passando da uno stile all'altro per confrontarli *@
-                    <div class="cred-dd" @onkeydown="OnCredKey">
-                        <button type="button" class="dd-btn cred-btn" aria-haspopup="dialog" aria-expanded="@(showCredits ? "true" : "false")" aria-controls="credPanel" @onclick="ToggleCredits">
-                            <Icon Name="information" /><span>Credits</span><Icon Name="chevron--down" Class="dd-caret" />
-                        </button>
-                        @if (showCredits)
-                        {
-                            <div class="dd-back" @onclick="ToggleCredits"></div>
-                            <div class="cred-pop" id="credPanel" role="dialog" aria-label="@($"Credits of {style.FileName}")">
-                                <div class="cred-pop-h">Credits written in the file <b>@style.FileName</b></div>
-                                <CreditsList Style="style" />
-                                <SearchLinks Family="@family" Info="style.Info" />
-                            </div>
-                        }
-                    </div>
-                </div>
+                @* accanto al nome, solo l'icona info: apre le informazioni del font (il file, il suo peso, i crediti scritti nel file,
+                   la ricerca online). È un Popover di Blazor Blueprint come i colori: si chiude con un clic fuori, con Esc o di nuovo
+                   sull'icona, e resta aperto passando da uno stile all'altro per confrontarli *@
+                <BbPopover @bind-Open="showCredits">
+                    <BbPopoverTrigger AsChild>
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSmall" Class="cred-btn" Icon="@Icon.Of("info")"
+                                  AriaLabel="@($"Font info: {style.FileName}")" title="Font info" />
+                    </BbPopoverTrigger>
+                    <BbPopoverContent Align="PopoverAlign.Start" Class="cred-panel bb-ours" aria-label="@($"Font info: {style.FileName}")">
+                        <div class="cred-file"><b>@style.FileName</b>@if (FileSize(style) is { } kb) {<span> · @kb</span>}</div>
+                        <div class="cred-pop-h">Credits written in the file</div>
+                        <CreditsList Style="style" />
+                        <SearchLinks Family="@family" Info="style.Info" />
+                    </BbPopoverContent>
+                </BbPopover>
             </div>
             @* sotto il nome: quanti caratteri ha il file (prima stava sopra l'elenco dei caratteri) *@
             @if (style.IsDemo)
@@ -46,28 +41,25 @@ else
                     {
                         <text> · </text><FlowNumber Value="gs.Alternates" /><text> alternate forms</text>
                     }
-                    @if (gs.TotalGlyphs > 0)
-                    {
-                        <text> · </text><FlowNumber Value="Math.Min(gs.Reachable, gs.TotalGlyphs)" /><text> of the file’s </text><FlowNumber Value="gs.TotalGlyphs" /><text> glyphs shown here</text>
-                    }
                 </div>
             }
             @if (style.Info?.Subset == true)
             {
-                <p class="sv-note"><Icon Name="warning" /> Partial copy: this file was taken from a PDF or a website and holds only the characters used there.</p>
+                <p class="sv-note"><Icon Name="error" /> Partial copy: this file was taken from a PDF or a website and holds only the characters used there.</p>
             }
         </div>
     </div>
 
-    @* Scelta della variante (sottofamiglia: Condensed, Poster, Twe ITC…) e dello stile dentro la variante *@
+    @* Scelta della variante (sottofamiglia: Condensed, Poster, Twe ITC…) e dello stile dentro la variante: tendine Blazor Blueprint
+       grandi come quelle delle righe del catalogo; il pulsante è largo quanto la scelta più lunga, così non cambia misura *@
     <div class="sv-bar">
         <div class="pick">
             <span id="lbl-variant">Variant <em>@VariantList.Count</em></span>
-            <Dropdown Class="lg" Steady="true" Options="VariantOptions" Value="@Ref.Variant" Disabled="@(VariantList.Count < 2)" OnChange="OnVariant" LabelledBy="lbl-variant" />
+            <PickMenu Options="VariantOptions" Value="@Ref.Variant" Disabled="@(VariantList.Count < 2)" OnChange="OnVariant" What="Variant" />
         </div>
         <div class="pick">
             <span id="lbl-style">Style <em>@VariantStyles.Count</em></span>
-            <Dropdown Class="lg" Steady="true" Options="StyleOptions" Value="@style.Path" Disabled="@(VariantStyles.Count < 2)" OnChange="OnStyle" LabelledBy="lbl-style" />
+            <PickMenu Options="StyleOptions" Value="@style.Path" Disabled="@(VariantStyles.Count < 2)" OnChange="OnStyle" What="Style" />
         </div>
         <div class="sv-tabs" role="tablist" aria-label="Style sections">
             <button class="tab" role="tab" aria-selected="@TabSel(Tab.Glyphs)" @onclick="() => Show(Tab.Glyphs)">Characters @if (TabCount is long n) { <span class="n"><FlowNumber Value="n" /></span> }</button>
@@ -125,7 +117,8 @@ else
                 </div>
             }
             <div class="sec-l">Running text</div>
-            <p class="para" style="@($"{style.Css};font-size:17px;line-height:1.55")">@Paragraph</p>
+            @* corpo e interlinea dalla sezione aurea (tokens.css): scritti qui perché vengono dopo quelli dello stile *@
+            <p class="para" style="@($"{style.Css};font-size:var(--fs-1);line-height:var(--lh-prose)")">@Paragraph</p>
             </div>
         }
     }

@@ -1,0 +1,7 @@
+@* Un filtro della colonna di sinistra (Sans serif, Serif… Web): nome a sinistra, numero delle famiglie a destra; acceso si colora
+   di blu e basta. Sotto il contenuto vero c'è una copia invisibile con quattro cifre (con la virgola delle migliaia, come le
+   scrive NumberFlow in en-US): dà la larghezza minima, così le colonne non si allargano quando il numero cresce *@
+<button class="chip" aria-pressed="@(Active ? "true" : "false")" disabled="@(Count == 0 && !Active)" title="@Title" @onclick="OnClick">
+    <span class="chip-widest" aria-hidden="true">@Label <span class="n">0,000</span></span>
+    <span class="chip-now">@Label <span class="n"><FlowNumber Value="Count" /></span></span>
+</button>

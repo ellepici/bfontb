@@ -2,7 +2,7 @@
 <div class="madre">
     <div class="madre-h">
         <input class="name" id="@Fmt.Id("mn-", Madre.Name)" aria-label="Family name" value="@Madre.Name" @onchange="Rename" />
-        <span class="n">@Fmt.N(Madre.Total) @Fmt.Plural(Madre.Total, "style", "styles") · @Madre.Variants.Count @Fmt.Plural(Madre.Variants.Count, "variant", "variants")</span>
+        <span class="n">@Madre.Variants.Count @Fmt.Plural(Madre.Variants.Count, "variant", "variants") · @Fmt.N(Madre.Total) @Fmt.Plural(Madre.Total, "style", "styles")</span>
         <input class="mini" list="madriList" placeholder="Merge into…" aria-label="Target family" @bind="mergeTarget" />
         <button class="btn ghost sm" @onclick="Merge">Merge</button>
         <button class="btn ghost sm" @onclick="() => Lib.OpenFamily(Madre.Name)">View</button>

@@ -134,8 +134,19 @@ public partial class FamilyView : IDisposable
 
     private string HiddenText => HiddenVariants == 1 ? "1 other variant is hidden." : $"{HiddenVariants} other variants are hidden.";
 
+    /// <summary>
+    /// Il nome di uno stile nella sua variante, mai uguale a quello di un altro (vedi StyleLabels.Distinct): due copie
+    /// dello stesso stile ("Thin" e "Thin (2)") non sembrano lo stesso file ripetuto.
+    /// </summary>
+    private static string TitleOf(VariantGroup v, FontStyle st)
+    {
+        var n = StyleLabels.Distinct(v.Styles)[st];
+        return n.Format is { } f ? $"{n.Text} · {f}" : n.Text;
+    }
+
+    // a pari peso e corsivo, per nome del file senza estensione: l'originale prima della sua copia ("Thin-Trial", poi "Thin-Trial (2)")
     private static List<FontStyle> Sort(IEnumerable<FontStyle> list) =>
-        list.OrderBy(s => s.Weight).ThenBy(s => s.Italic).ThenBy(s => s.FileName, StringComparer.Ordinal).ToList();
+        list.OrderBy(s => s.Weight).ThenBy(s => s.Italic).ThenBy(s => Path.GetFileNameWithoutExtension(s.FileName), StringComparer.Ordinal).ToList();
 
     // con i nomi tedeschi degli stili, accanto al peso il nome inglese ("Fett" · weight ~800 · ExtraBold)
     // i font variabili dicono tutto l'intervallo del peso ("weight 100–900"), gli altri il loro valore
@@ -154,5 +165,5 @@ public partial class FamilyView : IDisposable
     //      il corpo scelto in alto cambia solo quanto è grande «Aa» dentro la scheda, non quante schede stanno in una riga ----
     private const int Gap = 16;
     private static string GridStyle => $"--gap:{Gap}px";
-    private double AaShare => Math.Clamp(0.18 + Lib.Size / 400.0, 0.24, 0.45);   // la stessa proporzione del catalogo
+    private double AaShare => CatalogView.AaShareFor(Lib.Size);   // la stessa proporzione del catalogo
 }

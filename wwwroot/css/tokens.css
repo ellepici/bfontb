@@ -1,23 +1,75 @@
-/* Colori e caratteri dell'interfaccia: banco da tipografo, carta chiara e matita blu da correttore di bozze */
+/* Colori e caratteri dell'interfaccia: banco da tipografo, carta chiara e matita blu da correttore di bozze.
+   I grigi sono quelli di sistema Apple (Human Interface Guidelines):
+   - fondo della pagina (--paper): chiaro Gray 6 (242 242 247), scuro Gray 6 (28 28 30);
+   - fondo di pulsanti, campi e riquadri (--sheet: campi di testo, tendine, griglia e carattere grande della pagina
+     di uno stile), uguale con e senza il mouse sopra (--btn-hover): chiaro bianco (255 255 255),
+     scuro Gray 6 a contrasto aumentato (36 36 38);
+   - contorno dei pulsanti e linee che separano comandi e parti della pagina (--rule): Gray 5 a contrasto aumentato
+     (chiaro 216 216 220, scuro 54 54 56); le tendine aperte (--menu-bg) hanno il fondo dei pulsanti;
+   - testo secondario (--ink-muted): Gray scuro sul chiaro (108 108 112), Gray sullo scuro (152 152 157), della stessa
+     famiglia di grigi appena bluastri degli altri, non verdognolo.
+   Il colore dell'app (--proof) è Indigo di sistema: sul chiaro la versione chiara (97 85 245), sullo scuro quella a contrasto
+   aumentato scura (167 170 255). Sopra un fondo Indigo il testo (--on-proof) è Gray 6 chiaro sul chiaro (242 242 247) e
+   Gray 6 scuro sullo scuro (28 28 30), perché l'Indigo scuro è un colore chiaro. La scelta attuale
+   nelle tendine (--pick) è dello stesso colore.
+   Sul chiaro, al passaggio del mouse (bordi, testi, icone, pulsanti pieni) e per il bordo delle tendine aperte si usa
+   Indigo a contrasto aumentato chiaro (86 74 222, --proof-hover); i fondi tenui (interruttori accesi, voce sotto il
+   puntatore nelle tendine) sono l'Indigo al 25% (--proof-soft). La voce sotto il puntatore nelle tendine e nell'elenco
+   delle famiglie a sinistra e i pulsanti accesi (interruttori, filtri) hanno un fondo più tenue: Indigo a contrasto
+   aumentato scuro (167 170 255) al 25% (--hover-soft) */
 :root {
-  --paper: #f2f3ef;
-  --sheet: #fbfbf8;
+  --paper: #f2f2f7;
+  --sheet: #ffffff;
   --ink: #16171a;
-  --muted: #6b6f68;
-  --rule: #d9dbd3;
-  --proof: #2a3fd6;
-  --proof-soft: #e3e6fb;
+  --ink-muted: #6c6c70;   /* testo secondario (prima "--muted": quel nome lo usano i componenti Blazor Blueprint) */
+  --rule: #d8d8dc;
+  --proof: #6155f5;
+  --proof-hover: #564ade;
+  --proof-soft: color-mix(in srgb, var(--proof) 25%, transparent);
+  --hover-soft: color-mix(in srgb, #a7aaff 25%, transparent);
+  --on-proof: #f2f2f7;
+  --pick: #6155f5;
   --star: #c7461f;
   --ok: #2f7d4f;
-  /* l'ombra leggera di pulsanti e tendine: la stessa delle schede del catalogo al passaggio del mouse */
-  --btn-shadow: 0 4px 12px rgba(0, 0, 0, .10);
-  /* il colore dei testi di prova quando non se ne sceglie uno (auto): nero pieno sul chiaro, bianco pieno sullo scuro */
-  --spec-auto-ink: #000000;
+  /* il fondo dei pulsanti al passaggio del mouse: lo stesso di quando il mouse non c'è (cambia il bordo; l'app non ha ombre) */
+  --btn-hover: var(--sheet);
+  /* il fondo delle tendine aperte (menu, colori, crediti): lo stesso dei pulsanti */
+  --menu-bg: var(--sheet);
+  /* il colore dei testi di prova quando non se ne sceglie uno (auto): mai nero e bianco puri, ma Gray 6 scuro sul chiaro
+     e Gray 6 chiaro sullo scuro */
+  --spec-auto-ink: #1c1c1e;
   /* Un solo carattere neutro per tutta l'interfaccia, Inter (rsms.me/inter): la gerarchia la fanno peso, corpo e taglio ottico.
      --f-display: titoli (Inter Display, scelto da solo dal taglio ottico ai corpi grandi); --f-data: numeri e dati, con cifre tabellari. */
   --f-ui: "Inter", "Helvetica Neue", Arial, sans-serif;
   --f-display: var(--f-ui);
   --f-data: var(--f-ui);
+  /* Sezione aurea (φ ≈ 1,618): da qui partono i corpi dei titoli e l'interlinea dei testi lunghi.
+     Scala dei corpi a passi di √φ (×1,272) dal corpo base di 14px: ogni due passi si moltiplica esattamente per φ
+     (14 → 23 → 37, 18 → 29). Sotto i 14px niente φ: un passo porterebbe da 13 a 8, lì decide la leggibilità. */
+  --phi: 1.618;
+  --fs-0: 14px;   /* testo, sottotitoli, pulsanti grandi */
+  --fs-1: 18px;   /* 14 × √φ: titoletti delle schede, paragrafo di prova, nome della famiglia madre */
+  --fs-2: 23px;   /* 14 × φ: titoli di sezione, numeri in evidenza, titolo della zona per la cartella */
+  --fs-3: 29px;   /* 14 × φ√φ: titoli di pagina sui telefoni */
+  --fs-4: 37px;   /* 14 × φ²: titoli di pagina (famiglia, stile, Settings, Credits, Feedback) */
+  --lh-prose: var(--phi);   /* interlinea dei paragrafi di più righe; le note brevi restano a 1.5 */
+  /* Proporzioni: la colonna di sinistra (indice e logo) sta al resto come 1 a φ³, cioè il 19,1% della larghezza
+     (1 / (1 + φ³)): circa 270px su uno schermo da 1440, tra 256 e 304px. Le colonne della pagina dello stile stanno
+     come 1 a φ (1fr 1.618fr); schede della griglia e riquadri OpenType sono rettangoli aurei. */
+  --side: clamp(256px, 19.1%, 304px);
+  /* Spaziature tra blocchi (sezioni, schede, gruppi), dalla serie di Fibonacci: ogni valore è il precedente per φ.
+     Con 8 e 16, che erano già in uso, fanno la scala 8 · 13 · 16 · 21 · 34 · 55. Gli spazi dentro pulsanti, tendine
+     e campi, e quelli su cui poggiano gli allineamenti della testata e della colonna di sinistra, restano come sono. */
+  --sp-13: 13px;
+  --sp-21: 21px;
+  --sp-34: 34px;
+  --sp-55: 55px;
+  /* Altezze dei controlli: due sole. Grandi (testo di prova, Fonts, Menu, ricerca, pulsanti e campi dei moduli) e piccole
+     (tutti gli altri: seconda riga, tendine e nomi nelle righe, Back, chip, schede, frecce): 36 / √φ ≈ 28.
+     --ctl-in è il pulsante dentro un gruppo a schede (bordo 1px + margine 2px per lato) alto --ctl-sm. */
+  --ctl-lg: 36px;
+  --ctl-sm: 28px;
+  --ctl-in: calc(var(--ctl-sm) - 6px);
   color-scheme: light;
 }
 
@@ -28,17 +80,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #111214; --sheet: #18191c; --ink: #ecece6; --muted: #9a9d95; --rule: #2c2e31;
-    --proof: #8f9cff; --proof-soft: #23284a; --star: #ff8a5c; --ok: #6fcf97;
-    --spec-auto-ink: #ffffff;
+    --paper: #1c1c1e; --sheet: #242426; --ink: #ecece6; --ink-muted: #98989d; --rule: #363638;
+    --proof: #a7aaff; --proof-hover: var(--proof); --proof-soft: color-mix(in srgb, var(--proof) 18%, var(--sheet)); --hover-soft: var(--proof-soft); --pick: var(--proof); --on-proof: #1c1c1e; --star: #ff8a5c; --ok: #6fcf97;
+    --spec-auto-ink: #f2f2f7; --btn-hover: var(--sheet); --menu-bg: var(--sheet);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --paper: #111214; --sheet: #18191c; --ink: #ecece6; --muted: #9a9d95; --rule: #2c2e31;
-  --proof: #8f9cff; --proof-soft: #23284a; --star: #ff8a5c; --ok: #6fcf97;
-    --spec-auto-ink: #ffffff;
+  --paper: #1c1c1e; --sheet: #242426; --ink: #ecece6; --ink-muted: #98989d; --rule: #363638;
+  --proof: #a7aaff; --proof-hover: var(--proof); --proof-soft: color-mix(in srgb, var(--proof) 18%, var(--sheet)); --hover-soft: var(--proof-soft); --pick: var(--proof); --on-proof: #1c1c1e; --star: #ff8a5c; --ok: #6fcf97;
+    --spec-auto-ink: #f2f2f7; --btn-hover: var(--sheet); --menu-bg: var(--sheet);
   color-scheme: dark;
 }
 
@@ -63,17 +115,24 @@ body {
 
 button, input, select { font: inherit; color: inherit; }
 
-/* Gerarchia: titoli in Inter Display, pesanti e stretti; etichette piccole in maiuscolo spaziato */
-h1, h2, h3, h4 { font-family: var(--f-display); font-optical-sizing: auto; letter-spacing: -.022em; }
+/* Gerarchia: titoli in Inter Display; stretti solo i grandi (h1, h2, dai 20px in su): sui titoletti piccoli (h3, h4)
+   la spaziatura negativa peggiora la lettura */
+h1, h2, h3, h4 { font-family: var(--f-display); font-optical-sizing: auto; }
+h1, h2 { letter-spacing: -.022em; }
 
 /* I testi di prova non ereditano nulla dal carattere dell'interfaccia */
 .row .spec, .wf div, .para, .gc, .gx-char { font-feature-settings: normal; font-variant-numeric: normal; letter-spacing: normal; }
+/* Crenatura spenta (pulsante accanto alla spaziatura): i testi di prova senza le correzioni delle coppie di lettere */
+.app.no-kern :is(.row .spec, .fcard .aa, .wf div, .para, .gc, .gx-char) { font-kerning: none; font-feature-settings: "kern" 0; }
+/* Sillabazione accesa (pulsante in fondo alla seconda riga): le parole lunghe si dividono in sillabe, con il trattino,
+   secondo le regole della lingua della pagina (inglese: lang="en" in index.html), come in un libro */
+.app.hyphenate :is(.row .spec, .para) { -webkit-hyphens: auto; hyphens: auto; }
 /* Contorno di attivazione disegnato dentro il bordo: le colonne che non scorrono tagliano ciò che sporge (a sinistra spariva) */
 :focus-visible { outline: 2px solid var(--proof); outline-offset: -2px; }
 input:focus, select:focus { outline: 2px solid var(--proof); outline-offset: -2px; }
 [hidden] { display: none !important; }
 
-/* Icone (Carbon di IBM; Phosphor solo per i loghi dei social): grandi quanto il testo, nel suo colore */
+/* Icone (Material Symbols di Google; Phosphor solo per i loghi dei social): grandi quanto il testo, nel suo colore */
 .ph { width: 1em; height: 1em; flex: none; display: inline-block; vertical-align: -0.14em; }
 .ph.inline { width: 1.05em; height: 1.05em; }
 

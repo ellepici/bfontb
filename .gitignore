@@ -3,3 +3,37 @@ obj/
 .idea/
 .DS_Store
 *.user
+
+# Font: mai nel repository. Quelli di prova sono quasi tutti commerciali e ridistribuirli violerebbe le loro licenze;
+# l'app non ne contiene (Inter e i caratteri di esempio arrivano da rsms.me e da Google Fonts)
+*.otf
+*.OTF
+*.ttf
+*.TTF
+*.ttc
+*.TTC
+*.otc
+*.woff
+*.woff2
+*.dfont
+*.pfb
+*.pfm
+*.afm
+*.eot
+*.suit
+*.fon
+# cartelle di prova e dati estratti da una libreria di font (nomi, analisi)
+Fonts/
+fonts/
+test*/
+*.names.tsv
+.names.tsv
+
+# segreti e configurazioni locali
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+*.publishsettings
+appsettings.*.local.json

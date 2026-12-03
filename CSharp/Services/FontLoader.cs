@@ -14,6 +14,12 @@ namespace Bfontb.Services;
 /// se la sua riga resta vicina allo schermo per <see cref="Settle"/>. Se una riga esce mentre il suo font si sta già
 /// caricando, il posto torna libero subito (il file finisce di arrivare per conto suo) e passa avanti chi è sullo schermo adesso.
 /// </para>
+/// <para>
+/// I font caricati restano nel browser, ma non tutti per sempre: oltre <see cref="MaxBytes"/> o <see cref="MaxFaces"/> si tolgono
+/// quelli che nessuno mostra da più tempo (con migliaia di stili, scorrendo a lungo, Safari finiva la memoria e ricaricava la pagina).
+/// Chi mostra uno stile lo tiene (<see cref="Hold"/>) e lo lascia (<see cref="Release"/>) quando non lo mostra più; uno stile tolto
+/// torna com'era prima di caricarsi, e si ricarica quando il suo testo torna vicino allo schermo.
+/// </para>
 /// </summary>
 public sealed class FontLoader(BrowserBridge bridge)
 {
@@ -41,10 +47,110 @@ public sealed class FontLoader(BrowserBridge bridge)
         public int RunningAs;
         public bool Abandoned;
         public bool Full;
+        public int Generation;
         public DateTime Requested = DateTime.UtcNow;
     }
 
     private readonly Dictionary<int, Job> _jobs = [];
+
+    // ---- memoria: i font caricati, dal più recente (in testa) a quello che nessuno mostra da più tempo (in coda) ----
+
+    /// <summary>Quanti byte di file di font restano caricati nel browser prima di cominciare a togliere i meno recenti.</summary>
+    public const long MaxBytes = 192L * 1024 * 1024;
+
+    /// <summary>Quanti font restano caricati al massimo, anche se sono piccoli.</summary>
+    public const int MaxFaces = 1000;
+
+    private readonly LinkedList<FontStyle> _recent = new();
+    private readonly Dictionary<int, (LinkedListNode<FontStyle> Node, long Bytes)> _faces = [];
+    private readonly Dictionary<int, int> _holds = [];
+    private long _bytes;
+    private int _generation;   // cresce a ogni cartella aperta: un font che arriva dopo, della cartella di prima, si butta
+
+    /// <summary>Quanti font sono caricati nel browser, e quanto pesano i loro file.</summary>
+    public int LoadedFaces => _faces.Count;
+    public long LoadedBytes => _bytes;
+
+    /// <summary>Un componente mostra questo stile: finché lo tiene, il suo font non si toglie dalla memoria.</summary>
+    public void Hold(FontStyle st)
+    {
+        if (st.IsDemo) return;
+        _holds[st.Id] = _holds.GetValueOrDefault(st.Id) + 1;
+        Touch(st);
+    }
+
+    /// <summary>Il componente non mostra più lo stile: da adesso è tra quelli che si possono togliere, per ultimo.</summary>
+    public void Release(FontStyle st)
+    {
+        if (st.IsDemo || !_holds.TryGetValue(st.Id, out var n)) return;
+        if (n <= 1) _holds.Remove(st.Id); else _holds[st.Id] = n - 1;
+        Touch(st);
+    }
+
+    private void Touch(FontStyle st)
+    {
+        if (!_faces.TryGetValue(st.Id, out var face) || face.Node.List is null || ReferenceEquals(_recent.First, face.Node)) return;
+        _recent.Remove(face.Node);
+        _recent.AddFirst(face.Node);
+    }
+
+    /// <summary>Un font appena caricato: entra tra i recenti e, se la memoria è oltre il tetto, escono i più vecchi.</summary>
+    private void Keep(FontStyle st, long bytes)
+    {
+        if (_faces.ContainsKey(st.Id)) return;
+        _faces[st.Id] = (_recent.AddFirst(st), bytes);
+        _bytes += bytes;
+        Trim();
+    }
+
+    /// <summary>Toglie i font che nessuno mostra da più tempo, finché si torna sotto il tetto (quelli tenuti o in lettura restano).</summary>
+    private void Trim()
+    {
+        var node = _recent.Last;
+        while (node is not null && (_bytes > MaxBytes || _faces.Count > MaxFaces))
+        {
+            var older = node.Previous;
+            var st = node.Value;
+            if (!_holds.ContainsKey(st.Id) && !_jobs.ContainsKey(st.Id)) Evict(st);
+            node = older;
+        }
+    }
+
+    private void Evict(FontStyle st)
+    {
+        if (!_faces.Remove(st.Id, out var face)) return;
+        _recent.Remove(face.Node);
+        _bytes -= face.Bytes;
+        var name = st.FaceName;
+        st.FaceName = null;
+        st.Status = LoadStatus.Idle;   // come prima di caricarsi: i dati letti dal file (Info) restano
+        if (name is not null) _ = bridge.UnloadFaceAsync(name);
+    }
+
+    /// <summary>
+    /// Le famiglie sono state ricostruite (analisi finita, una correzione, cartelle o proposta): gli stili sono oggetti nuovi,
+    /// ma i file sono gli stessi. Ogni stile nuovo prende il font già caricato del suo file, senza rileggerlo; gli stili vecchi
+    /// rimasti senza erede non li mostra più nessuno e si tolgono subito.
+    /// </summary>
+    public void Adopt(IEnumerable<FontStyle> fresh)
+    {
+        if (_faces.Count == 0) return;
+        var byFile = new Dictionary<int, FontStyle>();
+        foreach (var s in fresh)
+            if (s.File is { Id: >= 0 } f) byFile[f.Id] = s;
+        foreach (var (id, face) in _faces.ToList())
+        {
+            var old = face.Node.Value;
+            if (old.File is null || !byFile.TryGetValue(old.File.Id, out var now)) { if (!_jobs.ContainsKey(id)) Evict(old); continue; }
+            if (ReferenceEquals(now, old) || now.Status == LoadStatus.Ready) continue;
+            now.FaceName = old.FaceName;
+            now.Status = LoadStatus.Ready;
+            now.Info ??= old.Info;
+            _faces.Remove(id);
+            face.Node.Value = now;
+            _faces[now.Id] = face;
+        }
+    }
 
     /// <summary>
     /// Leggendo un file si è scoperto che è un variabile con il corsivo dentro (asse slnt/ital): il catalogo deve rifare
@@ -69,7 +175,7 @@ public sealed class FontLoader(BrowserBridge bridge)
     public Task EnsureAsync(FontStyle st, int priority = Asked, bool full = false)
     {
         if (st.IsDemo || st.File is null || st.File.Id < 0 || st.Status == LoadStatus.Error) return Task.CompletedTask;
-        if (st.Status == LoadStatus.Ready && (!full || st.Info is { Slim: false })) return Task.CompletedTask;
+        if (st.Status == LoadStatus.Ready && (!full || st.Info is { Slim: false })) { Touch(st); return Task.CompletedTask; }
 
         if (_jobs.TryGetValue(st.Id, out var job))
         {
@@ -79,7 +185,7 @@ public sealed class FontLoader(BrowserBridge bridge)
             return job.Done.Task;
         }
 
-        job = new Job(st) { Priority = priority, Order = ++_order, Full = full };
+        job = new Job(st) { Priority = priority, Order = ++_order, Full = full, Generation = _generation };
         _jobs[st.Id] = job;
         if (st.Status != LoadStatus.Ready) st.Status = LoadStatus.Loading;
         if (_idle.Task.IsCompleted) _idle = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -187,9 +293,16 @@ public sealed class FontLoader(BrowserBridge bridge)
             if (st.Status != LoadStatus.Ready)
             {
                 var face = "pf" + st.Id;
-                bool ok = await bridge.LoadFaceAsync(st.File!.Id, face, needInfo);
+                long size = await bridge.LoadFaceAsync(st.File!.Id, face, needInfo);
+                if (job.Generation != _generation)
+                {
+                    // nel frattempo si è aperta un'altra cartella: questo font è arrivato tardi e non lo mostra più nessuno
+                    if (size >= 0) _ = bridge.UnloadFaceAsync(face);
+                    return;
+                }
                 st.FaceName = face;
-                st.Status = ok ? LoadStatus.Ready : LoadStatus.Error;
+                st.Status = size >= 0 ? LoadStatus.Ready : LoadStatus.Error;
+                if (size >= 0) Keep(st, size);
                 if (needInfo) Parse(st, await bridge.TakeBytesAsync(st.File.Id));
             }
             else if (needInfo)
@@ -232,14 +345,21 @@ public sealed class FontLoader(BrowserBridge bridge)
         return t;
     }
 
-    /// <summary>Svuota la coda quando si apre un'altra cartella.</summary>
+    /// <summary>Svuota la coda e toglie dal browser i font caricati, quando si apre un'altra cartella.</summary>
     public void Reset()
     {
+        _generation++;
         foreach (var j in _jobs.Values.Where(j => !j.Started).ToList())
         {
             _jobs.Remove(j.Style.Id);
             j.Done.TrySetResult();
         }
+        foreach (var st in _recent) { st.FaceName = null; st.Status = LoadStatus.Idle; }
+        _recent.Clear();
+        _faces.Clear();
+        _holds.Clear();
+        _bytes = 0;
+        _ = bridge.UnloadAllFacesAsync();
         CheckIdle();
     }
 }

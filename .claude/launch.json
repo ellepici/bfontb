@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "bfontb-test",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--no-build", "--launch-profile", "http", "--urls", "http://localhost:5199"],
+      "port": 5199
+    },
+    {
+      "name": "test-fonts",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["/private/tmp/claude-501/-Users-leonardopaolocampan-Documents-Work-ellepici-bfontb-com/7b7cc0eb-c408-41ff-a216-78c423c89d72/scratchpad/fontserver.py", "5198"],
+      "port": 5198
+    }
+  ]
+}

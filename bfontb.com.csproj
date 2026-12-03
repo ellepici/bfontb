@@ -22,6 +22,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.13" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.13" PrivateAssets="all" />
+    <!-- componenti dell'interfaccia (https://github.com/blazorblueprintui/ui, Apache 2.0): l'app li adotta un pezzo alla volta -->
+    <PackageReference Include="BlazorBlueprint.Components" Version="4.2.0" />
   </ItemGroup>
 
 </Project>

@@ -3,46 +3,58 @@
 {
     @* nelle impostazioni, nei crediti e nelle segnalazioni non serve sapere dove si è: serve tornare dove si era *@
     <nav class="crumbs" aria-label="Back">
-        <button class="back" @onclick="Lib.CloseSettings"><Icon Name="arrow--left" /> @BackLabel</button>
+        <BbButton Size="ButtonSize.Small" Class="back" title="@BackTitle" OnClick="Lib.CloseSettings" Icon="@Icon.Of("arrow_back")">@BackLabel</BbButton>
         <span class="crumb-note">or press Esc</span>
     </nav>
 }
 else
 {
-<nav class="crumbs" aria-label="You are here">
+<div class="crumbs">
     @if (Lib.View is View.Family or View.Style)
     {
         @* nella pagina di una famiglia o di uno stile: si torna all'elenco con un clic (o con Esc) *@
-        <button class="back" title="Back to the catalog (Esc)" @onclick="Lib.ShowCatalog"><Icon Name="arrow--left" /> Back to the catalog</button>
+        <BbButton Size="ButtonSize.Small" Class="back" title="Back to the catalog (Esc)" OnClick="Lib.ShowCatalog" Icon="@Icon.Of("arrow_back")">Catalog</BbButton>
     }
-    <ol>
-        @for (int i = 0; i < Crumbs.Count; i++)
-        {
-            var c = Crumbs[i];
-            bool last = i == Crumbs.Count - 1;
-            <li>
-                @if (c.Go is not null && !last)
+    @* il percorso: Breadcrumb di Blazor Blueprint; i passi che riportano indietro sono link veri (si possono aprire in
+       un'altra scheda), ma il clic resta nell'app senza ricaricare la pagina (vedi bfontb.js, a[data-crumb]) *@
+    <BbBreadcrumb Class="crumbs-path">
+        <BbBreadcrumbList>
+            @for (int i = 0; i < Crumbs.Count; i++)
+            {
+                var c = Crumbs[i];
+                bool last = i == Crumbs.Count - 1;
+                @if (i > 0)
                 {
-                    <button class="crumb" @onclick="c.Go">@c.Text</button>
+                    <BbBreadcrumbSeparator><Icon Name="chevron_right" /></BbBreadcrumbSeparator>
                 }
-                else
-                {
-                    <span class="@(last ? "crumb here" : "crumb")" aria-current="@(last ? "page" : null)">@c.Text</span>
-                }
-                @if (c.Counts)
-                {
-                    <span class="crumb-note">
-                        <FlowNumber Value="CountFamilies" /> @Fmt.Plural(CountFamilies, "family", "families") ·
-                        <FlowNumber Value="CountStyles" /> @Fmt.Plural(CountStyles, "style", "styles")@(c.Note is null ? "" : " · " + c.Note)
-                    </span>
-                }
-                else if (c.Note is not null)
-                {
-                    <span class="crumb-note">@c.Note</span>
-                }
-            </li>
-        }
-    </ol>
+                <BbBreadcrumbItem>
+                    @if (c.Go is not null && !last)
+                    {
+                        <BbBreadcrumbLink Href="@c.Href" data-crumb @onclick="c.Go">@c.Text</BbBreadcrumbLink>
+                    }
+                    else if (last)
+                    {
+                        <BbBreadcrumbPage>@c.Text</BbBreadcrumbPage>
+                    }
+                    else
+                    {
+                        <span class="crumb">@c.Text</span>
+                    }
+                    @if (c.Counts)
+                    {
+                        <span class="crumb-note">
+                            <FlowNumber Value="CountFamilies" /> @Fmt.Plural(CountFamilies, "family", "families") ·
+                            <FlowNumber Value="CountStyles" /> @Fmt.Plural(CountStyles, "style", "styles")@(c.Note is null ? "" : " · " + c.Note)
+                        </span>
+                    }
+                    else if (c.Note is not null)
+                    {
+                        <span class="crumb-note">@c.Note</span>
+                    }
+                </BbBreadcrumbItem>
+            }
+        </BbBreadcrumbList>
+    </BbBreadcrumb>
     @if (Lib.View is View.Catalog or View.Family && !Lib.IsDemo)
     {
         <div class="layout-switch" role="group" aria-label="Layout">
@@ -51,9 +63,9 @@ else
                 <Icon Name="list" />
             </button>
             <button aria-pressed="@(Lib.GridView ? "true" : "false")" title="Grid" aria-label="Grid" @onclick="() => Lib.SetGridViewAsync(true)">
-                <Icon Name="grid" />
+                <Icon Name="grid_view" />
             </button>
         </div>
     }
-</nav>
+</div>
 }

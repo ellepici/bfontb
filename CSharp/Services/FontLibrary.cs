@@ -139,8 +139,15 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
 
     public Task SetColorsAsync(string? ink, string? paper) { InkColor = ink; PaperColor = paper; Notify(); return Task.CompletedTask; }
 
-    /// <summary>Scambia testo e sfondo; con i colori del tema (non ancora scelti) si parte da inchiostro su bianco.</summary>
-    public Task SwapColorsAsync() => SetColorsAsync(PaperColor ?? "#FFFFFF", InkColor ?? "#16171A");
+    /// <summary>
+    /// Scambia testo e sfondo; i colori non ancora scelti sono quelli del tema (tokens.css: --paper e --spec-auto-ink),
+    /// mai il bianco e il nero puri: chiaro #1C1C1E su #F2F2F7, scuro #F2F2F7 su #1C1C1E.
+    /// </summary>
+    public Task SwapColorsAsync()
+    {
+        bool dark = ShownTheme == "dark";
+        return SetColorsAsync(PaperColor ?? (dark ? "#1C1C1E" : "#F2F2F7"), InkColor ?? (dark ? "#F2F2F7" : "#1C1C1E"));
+    }
 
     /// <summary>Come si scrive il codice del colore nelle tendine: "hex" (#E85D9E) o "rgb" (232, 93, 158). Si ricorda.</summary>
     public string ColorFormat { get; private set; } = "hex";
@@ -154,7 +161,7 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
 
     /// <summary>Gli ultimi colori personalizzati usati (testo e sfondo insieme), il più recente per primo. Si ricordano.</summary>
     public List<string> RecentColors { get; private set; } = [];
-    public const int RecentMax = 9;   // una riga della tavolozza
+    public const int RecentMax = 12;   // una riga della tavolozza (12 caselle)
 
     // l'ultimo colore messo nei recenti e quando: i ritocchi entro pochi secondi lo aggiornano invece di aggiungerne altri
     private DateTime recentAt = DateTime.MinValue;
@@ -195,7 +202,18 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
 
     /// <summary>Aspetto dell'interfaccia: "light", "dark" o "auto" (segue il sistema).</summary>
     public string Theme { get; private set; } = "auto";
+    /// <summary>Il sistema mostra lo scuro (letto all'avvio): serve per dire quale aspetto si vede con "auto".</summary>
+    public bool SystemDark { get; private set; }
+    /// <summary>L'aspetto che si vede: quello scelto, o con "auto" quello del sistema (la scelta accesa nel menu).</summary>
+    public string ShownTheme => Theme is "light" or "dark" ? Theme : SystemDark ? "dark" : "light";
     public int Tracking { get; set; }
+
+    /// <summary>Crenatura (kerning) dei testi di prova: le coppie di lettere avvicinate come le ha disegnate il font. Spenta, si vedono senza.</summary>
+    public bool Kerning { get; private set; } = true;
+
+    /// <summary>Sillabazione dei testi di prova: accesa (di norma), le parole lunghe si dividono in sillabe a fine riga, con il
+    /// trattino; spenta, vanno a capo intere.</summary>
+    public bool Hyphenate { get; private set; } = true;
 
     /// <summary>Filtri per caratteristica attivi: una famiglia deve averle tutte.</summary>
     public FontTrait Filters { get; private set; }
@@ -275,10 +293,13 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
         if (OldPresets.TryGetValue(SampleText, out var english)) SampleText = english;
         Size = Math.Clamp(await GetAsync("pf.size", Size), 4, 400);
         Theme = await GetAsync("pf.theme", "auto");
+        SystemDark = await bridge.SystemDarkAsync();
         Filters = await GetAsync("pf.filters", FontTrait.None) & ~FontTrait.Symbol;   // filtro tolto: se era attivo, si spegne
         // anche ricerca, spaziatura e font Web restano dopo un ricaricamento (finché non si apre un'altra cartella)
         Query = await GetAsync("pf.query", "");
         Tracking = Math.Clamp(await GetAsync("pf.track", 0), -500, 1000);
+        Kerning = await GetAsync("pf.kern", true);
+        Hyphenate = await GetAsync("pf.hyphen", true);   // "pf.hyph" era della norma precedente (spenta)
         WebOnly = await GetAsync("pf.webonly", false);
         ColorFormat = await GetAsync("pf.cfmt", "hex") == "rgb" ? "rgb" : "hex";
         RecentColors = (await GetAsync("pf.recent", new List<string>())).Take(RecentMax).ToList();
@@ -309,6 +330,8 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
     public Task SetWeightAsync(int weight) { Weight = weight; CatalogPicks.Clear(); Notify(); return Task.CompletedTask; }
     public Task SetItalicAsync(bool italic) { Italic = italic; CatalogPicks.Clear(); Notify(); return Task.CompletedTask; }
     public async Task SetTrackingAsync(int tracking) { Tracking = tracking; await SetAsync("pf.track", Tracking); Notify(); }
+    public async Task SetKerningAsync(bool on) { Kerning = on; await SetAsync("pf.kern", Kerning); Notify(); }
+    public async Task SetHyphenateAsync(bool on) { Hyphenate = on; await SetAsync("pf.hyphen", Hyphenate); Notify(); }
     public async Task SetQueryAsync(string query) { Query = query; await SetAsync("pf.query", Query); Notify(); }
 
 
@@ -331,6 +354,8 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
         SampleText = Presets["Pangram"];
         Size = 48;
         Tracking = 0;
+        Kerning = true;
+        Hyphenate = true;
         Filters = FontTrait.None;
         Query = "";
         WebOnly = false;
@@ -339,6 +364,8 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
         await SetAsync("pf.size", Size);
         await SetAsync("pf.filters", Filters);
         await SetAsync("pf.track", Tracking);
+        await SetAsync("pf.kern", Kerning);
+        await SetAsync("pf.hyphen", Hyphenate);
         await SetAsync("pf.query", Query);
         await SetAsync("pf.webonly", WebOnly);
     }
@@ -412,19 +439,23 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
     }
 
     /// <summary>I comandi della seconda riga (corpo, spessore, corsivo, spaziatura, colori) non sono più quelli di partenza.</summary>
-    public bool ProofControlsChanged => Size != 48 || Weight != 400 || Italic || Tracking != 0 || InkColor is not null || PaperColor is not null;
+    public bool ProofControlsChanged => Size != 48 || Weight != 400 || Italic || Tracking != 0 || !Kerning || !Hyphenate || InkColor is not null || PaperColor is not null;
 
-    /// <summary>"Clear" della seconda riga: corpo, spessore, corsivo, spaziatura e colori tornano quelli di partenza.</summary>
+    /// <summary>"Clear" della seconda riga: corpo, spessore, corsivo, spaziatura, crenatura, sillabazione e colori tornano quelli di partenza.</summary>
     public async Task ClearProofControlsAsync()
     {
         Size = 48;
         Weight = 400;
         Italic = false;
         Tracking = 0;
+        Kerning = true;
+        Hyphenate = true;
         InkColor = PaperColor = null;
         CatalogPicks.Clear();
         await SetAsync("pf.size", Size);
         await SetAsync("pf.track", Tracking);
+        await SetAsync("pf.kern", Kerning);
+        await SetAsync("pf.hyphen", Hyphenate);
         Notify();
     }
 
@@ -490,6 +521,18 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
     /// cambio di spessore o corsivo generale (SetWeightAsync, SetItalicAsync) o fino alla prossima cartella.</summary>
     public Dictionary<string, string> CatalogPicks { get; } = [];
 
+    /// <summary>Il formato scelto accanto alla tendina di una riga del catalogo (OTF, TTF, WOFF2…), per famiglia e variante:
+    /// la tendina offre solo gli stili di quel formato. Resta anche cambiando spessore o corsivo generale.</summary>
+    public Dictionary<string, string> CatalogFormats { get; } = [];
+
+    /// <summary>La variante scelta nel pulsante del nome di una famiglia, nel catalogo (per famiglia): la riga mostra i suoi stili.
+    /// Senza scelta, quella senza fronzoli (TypeFamily.MainVariant).</summary>
+    public Dictionary<string, string> CatalogVariants { get; } = [];
+
+    /// <summary>Il peso scelto (o scritto) per la riga di una variante variabile nel catalogo, per famiglia e variante;
+    /// senza scelta il testo si anima lungo l'asse del peso.</summary>
+    public Dictionary<string, int> CatalogWeights { get; } = [];
+
     /// <summary>La sezione della pagina della famiglia a cui scendere appena si apre (poi si azzera).</summary>
     public string? JumpTo { get; set; }
 
@@ -526,14 +569,24 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
         if (pendingUrl is not null) return pendingUrl;
         return View switch
         {
-            View.Family when CurrentFamily is { } f => $"{AppBase}/family/{Uri.EscapeDataString(Slug(f))}",
-            View.Style when CurrentStyle is { } r => $"{AppBase}/family/{Uri.EscapeDataString(Slug(r.Family.Name))}/{Uri.EscapeDataString(StyleSlug(r))}",
+            View.Family when CurrentFamily is { } f => FamilyUrl(f),
+            View.Style when CurrentStyle is { } r => $"{FamilyUrl(r.Family.Name)}/{Uri.EscapeDataString(StyleSlug(r))}",
             View.Settings => AppBase + "/settings",
             View.Credits => AppBase + "/credits",
             View.Feedback => AppBase + (Feedback == FeedbackKind.Bug ? "/report" : "/suggest"),
             _ => AppBase,
         };
     }
+
+    /// <summary>L'indirizzo della pagina di una famiglia (anche per i link del percorso).</summary>
+    /// <summary>La lettera dell'alfabeto a cui appartiene una famiglia (A–Z, oppure # per numeri e simboli).</summary>
+    public static string LetterOf(string name)
+    {
+        var c = char.ToUpperInvariant(name.FirstOrDefault(' '));
+        return c is >= 'A' and <= 'Z' ? c.ToString() : "#";
+    }
+
+    public static string FamilyUrl(string family) => $"{AppBase}/family/{Uri.EscapeDataString(Slug(family))}";
 
     /// <summary>Il titolo della scheda del browser (e della cronologia) per la vista corrente.</summary>
     public string TitleFor()
@@ -545,7 +598,7 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
             View.Style when CurrentStyle is { } r => $"{(r.Variant == r.Family.Name ? r.Family.Name : r.Variant)} {r.Style.Label}",
             View.Settings => "Settings",
             View.Credits => "Credits",
-            View.Feedback => Feedback == FeedbackKind.Bug ? "Report a bug" : "Suggest a feature",
+            View.Feedback => "Feedback",
             _ => null,
         };
         return what is null ? AppName : $"{what} — {AppName}";
@@ -691,6 +744,8 @@ public sealed class FontLibrary(BrowserBridge bridge, FontLoader loader, Analysi
     {
         if (IsDemo) return;
         Families = FamilyOrganizer.Build(Files, Mode, Proposal, Analysis, Fix);
+        // gli stili sono oggetti nuovi: quelli già caricati nel browser passano il loro font ai nuovi, senza rileggere i file
+        loader.Adopt(_all.Values.SelectMany(f => f.Styles(true)));
     }
 
     public async Task SetModeAsync(OrgMode mode)

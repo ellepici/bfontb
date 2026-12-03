@@ -1,0 +1,183 @@
+/* Blazor Blueprint (https://github.com/blazorblueprintui/ui): preparazione per i suoi componenti nell'app.
+   Si carica solo nell'app, prima di blazorblueprint.css (index.html): la presentazione non usa ancora questi componenti.
+
+   1) Ordine dei livelli (cascade layers): lo stesso di blazorblueprint.css, con in più "bfontb-ua" subito dopo "base".
+      blazorblueprint.css porta con sé un azzeramento generale (il "preflight" di Tailwind, nel livello base: titoli
+      senza grassetto, margini a zero, icone a blocco…). Le nostre regole, fuori dai livelli, vincono comunque; ma dove
+      contavamo sui valori del browser (il grassetto di un h2, il margine di un paragrafo) l'azzeramento si vedeva.
+      In "bfontb-ua" gli elementi dell'app tornano ai valori del browser ("revert") nelle proprietà che l'azzeramento
+      cambia, tranne gli elementi dei componenti Blueprint (classi "bb:…"), che ne hanno bisogno. Vale anche dentro i riquadri
+      Blueprint che contengono markup nostro (classe "bb-ours", come i colori), che stanno fuori da .app, sopra la pagina. I livelli sopra (componenti, utilità) e le nostre
+      regole restano come sono. Quando un pezzo dell'app passa a Blueprint, lì vale lo stile della libreria. */
+@layer properties, theme, base, bfontb-ua, components, bb-utilities, utilities, bb;
+
+@layer bfontb-ua {
+  /* le stesse regole dell'azzeramento, con i valori del browser: solo le proprietà che lui cambia ("revert"),
+     così attributi come fill="currentColor" delle icone restano */
+  html { -webkit-text-size-adjust: revert; tab-size: revert; line-height: revert; font-family: revert; font-feature-settings: revert;
+         font-variation-settings: revert; -webkit-tap-highlight-color: revert; }
+  body { letter-spacing: revert; }
+  .app, :is(.app, .bb-ours) :not([class*="bb:"]), :is(.app, .bb-ours) :not([class*="bb:"])::before, :is(.app, .bb-ours) :not([class*="bb:"])::after {
+    box-sizing: revert; border: revert; margin: revert; padding: revert;
+  }
+  :is(.app, .bb-ours) :is(h1, h2, h3, h4, h5, h6):not([class*="bb:"]) { font-size: revert; font-weight: revert; }
+  :is(.app, .bb-ours) a:not([class*="bb:"]) { color: revert; text-decoration: revert; }
+  :is(.app, .bb-ours) :is(b, strong):not([class*="bb:"]) { font-weight: revert; }
+  :is(.app, .bb-ours) :is(code, kbd, samp, pre):not([class*="bb:"]) { font-family: revert; font-feature-settings: revert; font-variation-settings: revert; font-size: revert; }
+  :is(.app, .bb-ours) small:not([class*="bb:"]) { font-size: revert; }
+  :is(.app, .bb-ours) :is(sub, sup):not([class*="bb:"]) { vertical-align: revert; font-size: revert; line-height: revert; position: revert; top: revert; bottom: revert; }
+  :is(.app, .bb-ours) table:not([class*="bb:"]) { text-indent: revert; border-color: revert; border-collapse: revert; }
+  :is(.app, .bb-ours) summary:not([class*="bb:"]) { display: revert; }
+  :is(.app, .bb-ours) :is(ol, ul, menu):not([class*="bb:"]) { list-style: revert; }
+  :is(.app, .bb-ours) :is(img, svg, video, canvas, audio, iframe, embed, object):not([class*="bb:"]) { vertical-align: revert; display: revert; }
+  :is(.app, .bb-ours) :is(img, video):not([class*="bb:"]) { max-width: revert; height: revert; }
+  :is(.app, .bb-ours) :is(button, input, select, optgroup, textarea):not([class*="bb:"]) { font: revert; font-feature-settings: revert; font-variation-settings: revert;
+    letter-spacing: revert; color: revert; opacity: revert; background-color: revert; border-radius: revert; appearance: revert; }
+  :is(.app, .bb-ours) textarea:not([class*="bb:"]) { resize: revert; }
+  :is(.app, .bb-ours) ::placeholder { opacity: revert; color: revert; }
+  :is(.app, .bb-ours) hr:not([class*="bb:"]) { height: revert; color: revert; border-top-width: revert; }
+  :is(.app, .bb-ours) abbr[title] { text-decoration: revert; }
+  :is(.app, .bb-ours) progress { vertical-align: revert; }
+}
+
+/* 2) Le nostre icone (Icon.razor, classe "ph") dentro i componenti Blueprint: le misure della libreria (16px) e,
+      nelle voci a scelta (chiaro/scuro), lo stesso stacco dal testo delle icone delle voci normali */
+[class*="bb:"] .ph { width: 1rem; height: 1rem; }
+/* un'icona con le sue misure della libreria (Class="bb:h-6 bb:w-6"…) le tiene: si torna ai livelli di Blueprint */
+.ph:is([class*="bb:h-"], [class*="bb:w-"], [class*="bb:size-"]) { width: revert-layer; height: revert-layer; }
+:is([role=menuitemradio], [role=menuitemcheckbox]) > .ph { margin-inline-end: .5rem; }
+/* il testo a destra di una voce (Shortcut: qui l'inizio dei testi pronti) non tocca mai il nome della voce */
+:is([role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]) > [class*="bb:ms-auto"] { padding-inline-start: 1.5rem; }
+
+/* Mai il cursore "vietato" (il cerchio sbarrato) nell'app: un comando spento si riconosce dal colore attenuato,
+   il cursore resta quello normale. Blueprint lo mette sui suoi comandi spenti (cursor-not-allowed, disabled:, peer-disabled:)
+   e sull'editor di testo spento; il cursore dei comandi accesi (cursor-pointer) non cambia. Anche i nostri CSS non lo usano mai */
+.bb\:cursor-not-allowed,
+.bb\:disabled\:cursor-not-allowed:disabled,
+.bb\:peer:disabled ~ .bb\:peer-disabled\:cursor-not-allowed,
+[data-slot=rich-text-editor].opacity-50 .ql-editor { cursor: default; }
+
+/* 3) I pulsanti Blueprint con il bordo (Outline: chiaro/scuro, cartella, menu) come i nostri pulsanti: fondo del foglio e
+      filetto grigio; al passaggio del mouse il filetto diventa blu.
+      Forma squircle e fuoco da tastiera vengono da squircle.css, come per gli altri pulsanti */
+button[class*="bb:border-input"] {
+  box-shadow: none; background-color: var(--sheet); color: var(--ink);
+  border-color: var(--sq-b, var(--sq-bc)); --sq-bc: var(--rule);
+}
+button[class*="bb:border-input"]:hover:not(:disabled), button[class*="bb:border-input"][aria-expanded=true] {
+  --sq-bc: var(--proof-hover); background-color: var(--btn-hover); color: var(--ink);
+}
+
+/* 3c) I campi di testo Blueprint (Input) come i nostri riquadri: fondo del foglio, filetto grigio; blu al passaggio
+       del mouse e mentre si scrive */
+input[class*="bb:border-input"] {
+  background-color: var(--sheet); color: var(--ink); border-color: var(--rule); border-radius: 6.5px; box-shadow: none;
+}
+input[class*="bb:border-input"]:is(:hover, :focus):not(:disabled) { border-color: var(--proof-hover); }
+input[class*="bb:border-input"]::placeholder { color: var(--ink-muted); }
+
+/* 3d) Il campo con i suoi pulsanti (InputGroup: il testo di prova con "torna al pangram") come i nostri riquadri: il bordo è
+       del gruppo, che si fa blu al passaggio del mouse e mentre si scrive; il campo dentro non ha cornice sua */
+[data-slot=input-group] {
+  background-color: var(--sheet); border-color: var(--rule); border-radius: 6.5px; box-shadow: none;
+}
+/* spento (es. il corpo nella pagina di uno stile) non risponde al mouse, come i pulsanti spenti */
+[data-slot=input-group]:is(:hover, :focus-within):not(:has(input:disabled)) { border-color: var(--proof-hover); }
+[data-slot=input-group] input, [data-slot=input-group] input:is(:focus, :focus-visible) { outline: none; color: var(--ink); }
+[data-slot=input-group] input::placeholder { color: var(--ink-muted); opacity: 1; }
+/* il pulsante dentro il campo ("torna al pangram"): solo l'icona, grigia; al passaggio del mouse diventa blu, senza fondo */
+[data-slot=input-group] button { color: var(--ink-muted); background-color: transparent; }
+/* quadrato attorno all'icona (16px + 6px per lato), così con il margine del gruppo l'icona sta a 13px dal bordo destro:
+   quanto il testo scritto dal bordo sinistro (12px di margine interno + 1px di bordo) */
+[data-slot=input-group] [data-align=inline-end] button { width: 1.75rem; padding: 0; gap: 0; justify-content: center; }
+[data-slot=input-group] [data-align=inline-end] button > span { margin: 0; }   /* lo spazio dopo l'icona serve solo con un testo accanto */
+[data-slot=input-group] button:hover:not(:disabled) { color: var(--proof-hover); background-color: transparent; }
+
+/* 3e) I menu che scendono (DropdownMenu: Menu, testi pronti…) come i nostri pulsanti aperti: bordo blu, senza ombra;
+       la voce sotto il mouse (o scelta con le frecce) su un fondo azzurro tenue (--hover-soft, tokens.css) */
+:root {
+  --bb-menu-shadow: none;
+  --bb-card-shadow: none;
+  --bb-menu-accent: var(--hover-soft);
+  --bb-menu-accent-foreground: var(--ink);
+}
+[role=menu][data-state] { border-color: var(--proof-hover); background-color: var(--menu-bg); }   /* il fondo delle tendine aperte (tokens.css) */
+/* la scelta attuale: nessun fondo, solo il testo e la lineetta Material "remove" (al posto della spunta) nel colore --pick
+   (Indigo sul chiaro, Indigo a contrasto aumentato sullo scuro); il fondo azzurro è solo della voce sotto il puntatore */
+:is([role=menuitemcheckbox], [role=menuitemradio])[data-state=checked],
+:is([role=menuitemcheckbox], [role=menuitemradio])[data-state=checked] > [class*="bb:ms-auto"] { color: var(--pick); }
+[role=menuitemcheckbox] > span:first-child > svg:not(.ph) { display: none; }
+[role=menuitemcheckbox][data-state=checked] > span:first-child::before {
+  content: ""; flex: none; width: 1rem; height: 1rem; background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='59 -901 842 842'%3E%3Cpath d='M240-460v-40h480v40H240Z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='59 -901 842 842'%3E%3Cpath d='M240-460v-40h480v40H240Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* la freccia giù di ogni tendina si gira quando il menu è aperto, come nelle nostre tendine */
+[aria-expanded] .ph.chev { transition: transform .15s ease; }
+[aria-expanded=true] .ph.chev { transform: rotate(180deg); }
+
+/* 3f) Gli interruttori (Toggle) accesi: fondo tenue (--hover-soft), bordo e icona Indigo pieno; al passaggio bordo e icona --proof-hover */
+button[class*="bb:border-input"]:is([aria-pressed=true], [role=radio][data-state=on]) { --sq-bc: var(--proof); background-color: var(--hover-soft); color: var(--proof); }
+button[class*="bb:border-input"]:is([aria-pressed=true], [role=radio][data-state=on]):hover:not(:disabled) { --sq-bc: var(--proof-hover); background-color: var(--hover-soft); color: var(--proof-hover); }
+
+/* 3g) I riquadri con dentro il nostro markup (Popover: i colori) come i menu: bordo blu, il fondo del pulsante
+       che li apre */
+.cm-panel {
+  width: 360px; padding: 10px;   /* largo per 12 caselle per riga, di circa 22px */ display: flex; flex-direction: column; gap: 8px;
+  border-color: var(--proof-hover); background-color: var(--menu-bg); color: var(--ink);
+  font-family: var(--f-ui); font-size: 13px;
+}
+
+/* 3h) Nessuna ombra: l'app non ne ha, nemmeno quelle dei componenti Blueprint (classi bb:shadow-xs/sm/md/lg/2xl).
+       Si azzera solo l'ombra (--tw-shadow), non gli anelli che Tailwind disegna con lo stesso box-shadow */
+[class*="bb:shadow"] { --tw-shadow: 0 0 #0000 !important; }
+#components-reconnect-modal .bb-reconnect-dialog { box-shadow: none; }   /* l'avviso di connessione persa ha un'ombra scritta a mano */
+
+/* 4) Il tema predefinito, "neutral" di shadcn/ui, come lo descrive la libreria (variabili in @layer base). Lo scuro si
+      accende con la classe "dark" su <html>, che index.html e bfontb.js tengono uguale all'aspetto dell'app. */
+@layer base {
+  :root {
+    --radius: 0.625rem;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: var(--ink-muted);   /* il grigio dei nostri testi secondari (tokens.css), non quello della libreria */
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --destructive-foreground: oklch(1 0 0);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.556 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.145 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.145 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.985 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: var(--ink-muted);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --destructive-foreground: oklch(0.985 0 0);
+    --border: oklch(0.269 0 0);
+    --input: oklch(0.269 0 0);
+    --ring: oklch(0.556 0 0);
+  }
+}

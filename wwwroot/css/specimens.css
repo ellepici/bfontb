@@ -1,12 +1,12 @@
 /* Righe di prova, pagina famiglia, crediti */
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; padding: 14px 4px 16px; border-bottom: 1px solid var(--rule); align-items: start; }
-.row .meta { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--muted); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); align-items: start; }
+.row .meta { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--ink-muted); }
 .row .meta b { font-family: var(--f-ui); font-weight: 600; font-size: 13px; color: var(--ink); }
 .row .meta .lnk { border: 0; background: none; padding: 0; color: var(--proof); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .row .acts { display: flex; gap: 6px; grid-row: 1; grid-column: 2; }
 .row .spec { grid-column: 1 / -1; color: var(--spec-auto-ink); line-height: 1.15; overflow-wrap: anywhere; min-height: 1.15em; cursor: pointer; }
-.row .spec.loading { color: var(--muted); }
-.row .spec.offline { color: var(--muted); opacity: .55; cursor: default; }
+.row .spec.loading { color: var(--ink-muted); }
+.row .spec.offline { color: var(--ink-muted); opacity: .55; cursor: default; }
 .row .spec.err { font-family: var(--f-data) !important; font-size: 12px !important; color: var(--star); }
 
 /* Catalogo: righe tutte alte uguali, intestazione su una riga e al massimo due righe di testo */
@@ -15,7 +15,7 @@
 .row .meta .meta-rest { display: contents; }
 .catalog-list .row .meta { flex-wrap: nowrap; white-space: nowrap; min-width: 0; align-self: center; }
 .catalog-list .row .meta > * { flex-shrink: 0; }
-.catalog-list .row .meta > .meta-rest { display: flex; gap: 10px; align-items: baseline; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.catalog-list .row .meta > .meta-rest { display: flex; gap: 8px; align-items: baseline; flex: 1 1 auto; min-width: 0; overflow: hidden; }
 .catalog-list .row .meta > .meta-rest > * { flex-shrink: 0; }
 .catalog-list .row .meta .cred { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-right: 3px; margin-right: -3px; }
 /* il margine a destra dentro il ritaglio: Safari decide i "…" sulla misura del testo, ma disegna l'ultima cifra un poco più
@@ -24,43 +24,45 @@
    quando il testo va davvero oltre la seconda riga (classe "clamped", la mette bfontb.js), se no le righe in più si vedrebbero */
 /* le righe sono tutte alte uguali (servono due righe di testo): un testo che sta su una riga sola va al centro dello spazio */
 .catalog-list .row .spec { align-self: center; line-height: var(--spec-lh); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: visible; overflow-wrap: break-word; }
-.catalog-list .row .spec.clamped { overflow: hidden; }
+/* tagliato a due righe: il ritaglio si allarga un po' ai lati, così le lettere che sporgono dal loro spazio (la coda
+   della j, una f corsiva) non si tagliano; il testo resta dov'era. Al massimo 16px: lo spazio che la colonna ha ai lati */
+.catalog-list .row .spec.clamped { overflow: hidden; --bleed: min(.2em, 16px); padding-inline: var(--bleed); margin-inline: calc(-1 * var(--bleed)); }
 /* alfabeto, cifre e "parole" lunghissime: si va a capo anche in mezzo, così la seconda riga è piena fino ai puntini */
 .catalog-list .row .spec.chars { word-break: break-all; }
 
-.icon-btn { border: 1px solid var(--sq-b, var(--sq-bc)); --sq-bc: var(--rule); background: transparent; color: var(--muted); width: 28px; height: 28px; border-radius: 5px; cursor: pointer; display: grid; place-items: center; font-size: 16px; line-height: 1; }
-.icon-btn:hover { color: var(--ink); --sq-bc: var(--proof); }
+.icon-btn { border: 1px solid var(--sq-b, var(--sq-bc)); --sq-bc: var(--rule); background: transparent; color: var(--ink-muted); width: var(--ctl-sm); height: var(--ctl-sm); border-radius: 5px; cursor: pointer; display: grid; place-items: center; font-size: 16px; line-height: 1; }
+.icon-btn:hover { color: var(--ink); --sq-bc: var(--proof-hover); }
 .icon-btn[aria-pressed=true] { color: var(--star); --sq-bc: var(--star); }
 
 .cred { font-family: var(--f-ui); font-size: 12px; color: var(--ink); opacity: .8; }
 
 .fam-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-.fam-head h2 { font-family: var(--f-display); font-size: 40px; letter-spacing: -.02em; margin: 0; line-height: 1; text-wrap: balance; }
+.fam-head h2 { font-family: var(--f-display); font-size: var(--fs-4); font-weight: 600; letter-spacing: -.02em; margin: 0; line-height: 1; text-wrap: balance; }
 /* nome della famiglia e, sulla stessa linea di base, quanti stili e varianti */
-.fam-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
-.fam-head .sub { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); }
+.fam-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; }
+.fam-head .sub { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--ink-muted); }
 .traits { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
-.tag { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--proof-soft); color: var(--proof); }
-.fam-hint { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
-.filter-note { font-size: 13px; color: var(--muted); margin: 14px 0 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
-.var-nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 6px; }
-.var-h { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--proof); margin: 26px 0 0; padding-bottom: 6px; border-bottom: 1px solid var(--ink); scroll-margin-top: 12px; }
+.traits .trait-chip { border-color: var(--proof); background-color: var(--proof-soft); color: var(--proof); }   /* Chip di Blazor Blueprint: azzurro, bordo blu */
+.fam-hint { font-size: 13px; color: var(--ink-muted); margin: 4px 0 0; }
+.filter-note { font-size: 13px; color: var(--ink-muted); margin: var(--sp-13) 0 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.var-nav { display: flex; gap: 8px; flex-wrap: wrap; margin: var(--sp-13) 0 8px; }
+.var-h { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; color: var(--ink); margin: var(--sp-21) 0 0; padding-bottom: 8px; border-bottom: 1px solid var(--ink); scroll-margin-top: var(--sp-13); }
 
-.card { border: 1px solid var(--rule); background: var(--sheet); padding: 14px 16px; margin: 12px 0 4px; max-width: 900px; }
+.card { border: 1px solid var(--rule); background: var(--sheet); padding: var(--sp-13) 16px; margin: var(--sp-13) 0 4px; max-width: 900px; }
 .card .sec-l { margin-top: 0; }
-.sec-l { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 22px 0 6px; }
+.sec-l { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--ink-muted); margin: var(--sp-21) 0 8px; }
 
 .kv { display: grid; grid-template-columns: minmax(90px, max-content) minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 13px; line-height: 1.45; }
-.kv dt { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--muted); padding-top: 1px; }
+.kv dt { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--ink-muted); padding-top: 1px; }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
-.kv dd.long { max-height: 7.2em; overflow: auto; font-size: 12px; color: var(--muted); }
+.kv dd.long { max-height: 7.2em; overflow: auto; font-size: 12px; color: var(--ink-muted); }
 .kv a, .links a { color: var(--proof); text-underline-offset: 2px; }
-.links { display: flex; gap: 6px 14px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
-.links span { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--muted); }
-.src-note { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 11px; color: var(--muted); margin-top: 10px; }
+.links { display: flex; gap: 6px var(--sp-13); flex-wrap: wrap; margin-top: var(--sp-13); font-size: 13px; }
+.links span { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--ink-muted); }
+.src-note { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 11px; color: var(--ink-muted); margin-top: 10px; }
 
 @media (max-width: 760px) {
-  .fam-head h2 { font-size: 30px; }
+  .fam-head h2 { font-size: var(--fs-3); }
 }
 
 /* Catalogo a griglia: schede «Aa» come in Libro Font, righe tutte alte uguali */
@@ -68,16 +70,16 @@
 /* Pagina della famiglia a griglia: una scheda per stile, quante ne stanno in una riga */
 /* sei schede per riga come nel catalogo (meno se la colonna è stretta: almeno 180px l'una); la scheda alta 4/5 della sua
    larghezza, e «Aa» misurato sulla larghezza della scheda (unità cqi), così cambiando corpo non cambia il numero di colonne */
-.fam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(180px, calc((100% - 5 * var(--gap)) / 6)), 1fr)); gap: 18px var(--gap); padding: 16px 0 22px; }
+.fam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(180px, calc((100% - 5 * var(--gap)) / 6)), 1fr)); gap: var(--sp-21) var(--gap); padding: 16px 0 var(--sp-21); }
 .fam-grid .fcard { container-type: inline-size; }
-.fam-grid .fcard .tile { height: auto; aspect-ratio: 5 / 4; }
+.fam-grid .fcard .tile { height: auto; aspect-ratio: var(--phi); }   /* rettangolo aureo, come le schede del catalogo */
 .fcard { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; text-align: center; }
 .fcard .tile {
   height: var(--tile-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .05); transition: border-color .12s, box-shadow .12s;
+  transition: border-color .12s;
 }
-.fcard:hover .tile { border-color: var(--proof); box-shadow: var(--btn-shadow); }   /* al passaggio del mouse il bordo è blu, come i pulsanti */
+.fcard:hover .tile { border-color: var(--proof-hover); }   /* al passaggio del mouse il bordo è blu, come i pulsanti */
 /* la scheda ha due zone: sopra «Aa» (che prende lo sfondo scelto in alto), sotto una striscia con lo stile e le frecce, sempre nei colori dell'interfaccia */
 .fcard .tile { justify-content: stretch; gap: 0; }
 .fcard .tile > .aa { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
@@ -87,36 +89,36 @@
 .fcard:focus-visible .tile { outline: 2px solid var(--proof); outline-offset: -2px; }
 /* «Aa» non si ritaglia da solo: svolazzi e corsivi escono dalla riga e dalla larghezza della lettera; taglia solo il bordo della scheda */
 .fcard .aa { color: var(--spec-auto-ink); line-height: 1.15; white-space: nowrap; overflow: visible; font-feature-settings: normal; letter-spacing: normal; }
-.fcard .aa.loading, .fcard .aa.offline { color: var(--muted); opacity: .45; }
-.fcard .aa.err { color: var(--star); font-family: var(--f-ui); }
-.fcard .n { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fcard .aa.loading, .fcard .aa.offline { color: var(--ink-muted); opacity: .45; }
+.fcard .aa.err { color: var(--ink-muted); font: 12px/1.2 var(--f-ui); }
+.fcard .n { font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 /* maniglie dello stile, ai lati del suo nome (nel catalogo) */
 .fcard .fc-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; padding: 0 10px; box-sizing: border-box; }
 .fcard .fc-bar .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fcard .fc-step { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; transition: color .12s, background-color .12s; }
+.fcard .fc-step { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ink-muted); cursor: pointer; transition: color .12s, background-color .12s; }
 .fcard .fc-step .ph { width: 14px; height: 14px; }
 /* in blu correttore solo sotto il puntatore */
-.fcard .fc-step:hover { color: var(--proof); background: var(--proof-soft); }
+.fcard .fc-step:hover { color: var(--proof-hover); background: var(--proof-soft); }
 .fcard .name { font-size: 13px; line-height: 1.3; font-weight: 500; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; padding-inline: 2px; }
 
 /* Prima apertura o cartella senza font: tutta l'area dei font è una zona in cui trascinare la cartella */
 main > .view:has(> .catalog.start) { padding-block: 0; overflow: hidden; }   /* la zona arriva fino in fondo, senza scorrere */
-.catalog.start { height: 100%; box-sizing: border-box; padding: 16px 0 20px; }
+.catalog.start { height: 100%; box-sizing: border-box; padding: 16px 0 var(--sp-21); }
 .dropzone {
-  height: 100%; min-height: 380px; box-sizing: border-box; display: grid; place-items: center; padding: 32px;
+  height: 100%; min-height: 380px; box-sizing: border-box; display: grid; place-items: center; padding: var(--sp-34);
   background: var(--sheet); border: 2px dashed var(--rule); border-radius: 14px; transition: border-color .15s, background .15s;
 }
 html.drag .dropzone { border-color: var(--proof); background: var(--proof-soft); }   /* mentre si trascina una cartella sulla pagina */
 .dz-inner { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 460px; gap: 10px; }
 .dz-icon { width: 64px; height: 64px; color: var(--proof); margin-bottom: 6px; }
-.dz-inner h2 { font-family: var(--f-display); font-size: 26px; letter-spacing: -.02em; margin: 0; }
-.dz-sub { margin: 0; color: var(--muted); font-size: 15px; }
-.dz-or { display: flex; align-items: center; gap: 12px; width: 220px; margin: 10px 0; color: var(--muted); font-family: var(--f-data); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.dz-inner h2 { font-family: var(--f-display); font-size: var(--fs-2); letter-spacing: -.02em; margin: 0; }
+.dz-sub { margin: 0; color: var(--ink-muted); font-size: var(--fs-0); }
+.dz-or { display: flex; align-items: center; gap: var(--sp-13); width: 220px; margin: 10px 0; color: var(--ink-muted); font-family: var(--f-data); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
 .dz-or::before, .dz-or::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
-.dz-btn { padding: 10px 18px; font-size: 15px; }
-.dz-note { margin: 14px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.dz-btn { padding: 10px 18px; font-size: var(--fs-0); }
+.dz-note { margin: var(--sp-13) 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-muted); }
 .dz-status { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 4px 10px; border-radius: 999px; font-size: 13px; color: var(--star); border: 1px solid currentColor; }
-.aside-empty { margin: 4px 6px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.aside-empty { margin: 4px 6px; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
 
 /* Colori scelti per i testi di prova (Colors in alto): righe del catalogo e della famiglia, schede, prova */
 .app.tinted .row .spec { color: var(--spec-ink, var(--spec-auto-ink)); }

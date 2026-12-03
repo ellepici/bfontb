@@ -1,3 +1,4 @@
+using BlazorBlueprint.Components;
 using Bfontb.Services;
 using Bfontb.Ui;
 using Microsoft.AspNetCore.Components.Web;
@@ -14,5 +15,7 @@ builder.Services.AddSingleton<GlyphLoader>();
 builder.Services.AddSingleton<AnalysisCache>();
 builder.Services.AddSingleton<FontLibrary>();
 builder.Services.AddSingleton<AnalysisRunner>();
+// Blazor Blueprint: posizionamento dei riquadri, focus, finestre sopra la pagina (BbPortalHost in App.razor)
+builder.Services.AddBlazorBlueprintComponents(configureTheme: o => o.PersistToLocalStorage = false);   // chiaro/scuro lo ricorda l'app (pf.theme)
 
 await builder.Build().RunAsync();

@@ -11,43 +11,72 @@ export function init(dotnetRef, input) {
   routerInit();
   mergedPops();
   // Esc fa "indietro": il pulsante con la freccia nella barra del percorso (impostazioni, famiglia, stile).
-  // Non quando serve a un campo, a una tendina, al menu o ai crediti aperti.
+  // Non quando serve a un campo, a una tendina, al menu o alle informazioni del font aperte (Popover di Blueprint: li chiude la libreria).
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    // crediti aperti e attenzione altrove nella pagina: Esc li chiude, come le tendine (dentro il riquadro ci pensa StyleView)
-    const cred = document.querySelector('.cred-pop');
-    if (cred && !(e.target.closest && e.target.closest('.cred-dd'))) { cred.parentElement.querySelector('.cred-btn')?.click(); return; }
-    if (e.target.closest && e.target.closest('input, textarea, select, .dd, .menu, .cm, .fold, .cred-dd')) return;
-    if (document.querySelector('.menu-pop, .cred-pop, .cm-pop, .fold-pop')) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, .dd, .menu, .cm, [role=menu], [role=dialog]')) return;
+    if (document.querySelector('.cm-pop, [role=menu][data-state=open], [role=dialog]')) return;   // menu e finestre di Blazor Blueprint; .menu-pop c'è solo nella presentazione
     document.querySelector('.crumbs .back')?.click();
   });
-  input.addEventListener('change', () => {
-    const list = [...input.files];
-    input.value = '';
-    deliver(list.map(f => [f.webkitRelativePath || f.name, () => Promise.resolve(f), f.size]));
-  });
+  // i passi del percorso sono link veri (Cmd+clic li apre in un'altra scheda), ma il clic normale lo gestisce l'app:
+  // niente ricaricamento della pagina, il C# cambia vista e indirizzo da solo
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('a[data-crumb]');
+    if (!a || e.button !== 0) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { e.stopPropagation(); return; }   // in un'altra scheda: qui non si cambia vista
+    e.preventDefault();
+  }, true);
+  input.addEventListener('change', () => takeInput(input));
   const root = document.documentElement;
   ['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); root.classList.add('drag'); }));
   document.addEventListener('dragleave', e => { if (!e.relatedTarget) root.classList.remove('drag'); });
-  document.addEventListener('drop', async e => {
-    e.preventDefault(); root.classList.remove('drag');
-    const items = [...(e.dataTransfer?.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
-    if (!items.length) return;
-    const out = [];
-    const walk = async (entry, prefix) => {
-      if (entry.isFile) out.push([prefix + entry.name, () => new Promise((ok, ko) => entry.file(ok, ko)), 0]);
-      else if (entry.isDirectory) {
-        const reader = entry.createReader();
-        let batch;
-        do {
-          batch = await new Promise((ok, ko) => reader.readEntries(ok, ko));
-          for (const c of batch) await walk(c, prefix + entry.name + '/');
-        } while (batch.length);
-      }
-    };
-    for (const it of items) await walk(it, it.isDirectory ? '' : 'Folder/');
-    deliver(out);
-  });
+  document.addEventListener('drop', e => { e.preventDefault(); root.classList.remove('drag'); takeDrop(e); });
+  // La finestra "Open folder" (FileUpload di Blazor Blueprint, campo #fold-pick): la cartella scelta o trascinata nel suo
+  // riquadro la prendiamo qui, prima del componente, che manderebbe i file al C# senza i percorsi (e non apre le cartelle trascinate).
+  // La scelta passa sempre dal campo #pick, che resta nella pagina: Safari non lascia più leggere i file di un campo
+  // tolto dalla pagina, e quello della finestra sparisce appena la finestra si chiude (le righe resterebbero senza font).
+  document.addEventListener('click', e => {
+    if (e.target?.id !== 'fold-pick') return;
+    e.preventDefault(); e.stopPropagation();
+    input.click();
+  }, true);
+  document.addEventListener('change', e => {
+    if (e.target?.id !== 'fold-pick') return;
+    e.stopPropagation();
+    takeInput(e.target);
+  }, true);
+  document.addEventListener('drop', e => {
+    if (!e.target?.closest?.('.fold-upload')) return;
+    e.preventDefault(); e.stopPropagation(); root.classList.remove('drag');
+    takeDrop(e);
+  }, true);
+}
+
+// i file di un campo "scegli la cartella", con i percorsi relativi
+function takeInput(input) {
+  const list = [...input.files];
+  input.value = '';
+  if (list.length) deliver(list.map(f => [f.webkitRelativePath || f.name, () => Promise.resolve(f), f.size]));
+}
+
+// una cartella (o dei file) trascinata: si visitano le cartelle per avere tutti i file con i loro percorsi
+async function takeDrop(e) {
+  const items = [...(e.dataTransfer?.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!items.length) return;
+  const out = [];
+  const walk = async (entry, prefix) => {
+    if (entry.isFile) out.push([prefix + entry.name, () => new Promise((ok, ko) => entry.file(ok, ko)), 0]);
+    else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      let batch;
+      do {
+        batch = await new Promise((ok, ko) => reader.readEntries(ok, ko));
+        for (const c of batch) await walk(c, prefix + entry.name + '/');
+      } while (batch.length);
+    }
+  };
+  for (const it of items) await walk(it, it.isDirectory ? '' : 'Folder/');
+  deliver(out);
 }
 
 async function deliver(entries) {
@@ -56,7 +85,10 @@ async function deliver(entries) {
   await app.invokeMethodAsync('OnFolderListed', meta);
 }
 
+// I font registrati nel browser, per nome: servono a toglierli quando il C# (FontLoader) decide che occupano troppa memoria.
+const faces = new Map();
 // Carica il font nel browser con il nome indicato; se il C# deve leggerne i dati, tiene da parte i byte.
+// Restituisce quanto pesa il file (in byte), o -1 se il browser non riesce ad aprirlo.
 export async function loadFace(id, faceName, keepBytes) {
   const file = await files[id]();
   const buf = await file.arrayBuffer();
@@ -65,8 +97,21 @@ export async function loadFace(id, faceName, keepBytes) {
     const face = new FontFace(faceName, buf);
     await face.load();
     document.fonts.add(face);
-    return true;
-  } catch { return false; }
+    faces.set(faceName, face);
+    return buf.byteLength;
+  } catch { return -1; }
+}
+// Toglie un font dal browser: il file resta sul computer e si ricarica quando il suo testo torna vicino allo schermo.
+export function unloadFace(faceName) {
+  const face = faces.get(faceName);
+  if (!face) return;
+  document.fonts.delete(face);
+  faces.delete(faceName);
+}
+// Si apre un'altra cartella: i font di quella di prima non servono più.
+export function unloadAllFaces() {
+  for (const face of faces.values()) document.fonts.delete(face);
+  faces.clear();
 }
 export function takeBytes(id) {
   const b = pendingBytes.get(id) || new Uint8Array(0);
@@ -347,7 +392,11 @@ export function unwatchWidth(el) { const ro = el && widthWatchers.get(el); if (r
 export function setTheme(theme) {
   const root = document.documentElement;
   if (theme === 'light' || theme === 'dark') root.dataset.theme = theme; else delete root.dataset.theme;
+  // i componenti Blazor Blueprint usano la classe "dark" (vedi index.html)
+  root.classList.toggle('dark', root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
 }
+
+export function systemDark() { return matchMedia('(prefers-color-scheme: dark)').matches; }
 
 // Porta in vista una sezione (la variante scelta nell'elenco a sinistra), sotto il percorso che resta fermo.
 export function scrollToId(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: 'start' }); }
@@ -381,7 +430,7 @@ document.addEventListener('keydown', e => {
   if (!e.key.startsWith('Arrow') || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
   const gx = document.querySelector('.gx');
   if (!gx || gx.contains(e.target)) return;
-  if (e.target.closest?.('input, textarea, select, [contenteditable], .dd, .menu, [role=listbox]') || document.querySelector('.dd.open, .menu-pop')) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable], .dd, .menu, [role=listbox], [role=menu]') || document.querySelector('.dd.open, [role=menu][data-state=open]')) return;
   e.preventDefault();
   gx.focus({ preventScroll: true });
   gx.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
@@ -391,7 +440,7 @@ export function revealGlyph(root) { root?.querySelector('.gc.on')?.scrollIntoVie
 // Indice delle famiglie a sinistra: la famiglia aperta sale in cima (con sotto le sue varianti)
 export function revealFamily() {
   const list = document.querySelector('.fam-list');
-  const li = list?.querySelector(':scope > li > button[aria-current="true"]')?.parentElement;
+  const li = list?.querySelector(':scope > li > .fam-row > button[aria-current="true"]')?.closest('li');
   if (!li) return;
   const top = list.scrollTop + li.getBoundingClientRect().top - list.getBoundingClientRect().top - 2;
   // da vicino scorre morbido, da lontano salta: un'animazione lunga migliaia di pixel farebbe solo aspettare
@@ -622,10 +671,11 @@ document.addEventListener('focus', e => { if (isCode(e.target)) setTimeout(() =>
 
 export function colorWheel(root, dotnet, hex, isInk) {
   if (!root) return;
+  // mentre si trascina un pomello, un nuovo disegno da .NET non deve rimettere a posto le barre sotto il dito
+  if (root._dragging) return;
   const c = hexToHsl(hex);
   const max = { h: 360, s: 100, l: 100 };
   const bars = [...root.querySelectorAll('.cw-bar')];
-  let last = 0, timer = 0;
   // il pomello non esce dalla barra: il suo centro va da metà altezza a sinistra a metà altezza a destra, e la sfumatura
   // si stende sullo stesso tratto (sotto il pomello c'è sempre il suo colore)
   const inset = bar => bar.clientHeight / 2;
@@ -633,8 +683,14 @@ export function colorWheel(root, dotnet, hex, isInk) {
     const r = inset(bar), n = stops.length - 1;
     return `linear-gradient(to right, ${stops.map((s, i) => `${s} calc(${r}px + (100% - ${2 * r}px) * ${i / n})`).join(', ')})`;
   };
+  const round = () => ({ h: Math.round(c.h), s: Math.round(c.s), l: Math.round(c.l) });
+  // pinned: un colore preso dal contagocce vale così com'è (passando da HSL, arrotondato, cambierebbe di poco), finché non
+  // si tocca di nuovo una barra o un valore
+  let pinned = null;
+  const current = () => { if (pinned) return pinned; const r = round(); return hslToHex(r.h, r.s, r.l); };
+  // mentre si trascina, i valori restano con i decimali: il pomello segue il puntatore senza scatti
   const draw = () => {
-    const { h, s, l } = c;
+    const { h, s, l } = c, hexNow = current();
     for (const bar of bars) {
       const k = bar.dataset.k;
       bar.style.background = grad(bar, k === 'h' ? [0, 60, 120, 180, 240, 300, 360].map(x => `hsl(${x} 100% 50%)`)
@@ -643,32 +699,62 @@ export function colorWheel(root, dotnet, hex, isInk) {
       const r = inset(bar);
       const knob = bar.querySelector('.cw-knob');
       knob.style.left = `calc(${r}px + (100% - ${2 * r}px) * ${c[k] / max[k]})`;
-      knob.style.background = hslToHex(h, s, l);
-      bar.setAttribute('aria-valuenow', String(c[k]));
+      knob.style.background = hexNow;
+      bar.setAttribute('aria-valuenow', String(Math.round(c[k])));
       const box = bar.parentElement.querySelector('.cw-val');
-      if (box && document.activeElement !== box) box.value = String(c[k]);   // mentre ci si scrive non si cambia sotto le dita
+      if (box && document.activeElement !== box) box.value = String(Math.round(c[k]));   // mentre ci si scrive non si cambia sotto le dita
     }
   };
-  // exact: un colore preso dal contagocce va mandato così com'è (passando da HSL, arrotondato, cambierebbe di poco)
-  let exact = null;
+  // un solo disegno per fotogramma, per quanti movimenti arrivino: pomelli, sfumature, campi e quadratino (leggeri)
+  let frame = 0;
+  let live = false;   // c'è un'anteprima in corso (si spegne quando .NET ha il colore definitivo)
+  const schedule = () => { live = true; if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); fields(); tint(); }); };
+  // l'anteprima dal vivo, tutta qui nel browser: a .NET (che ridisegna tutta la pagina) il colore arriva quando si lascia il pomello
+  // il riquadro (Popover di Blazor Blueprint, nel livello sopra la pagina) e, nella barra, il pulsante con il quadratino del colore
+  const pop = root.closest('.cm-pop, .cm-panel');
+  const fields = () => {
+    const h = current();
+    document.querySelector(`.tb-color[data-cm="${isInk ? 'ink' : 'paper'}"] .cm-chip`)?.setAttribute('style', `fill:${h}`);
+    const hx = pop?.querySelector('.cm-hex');
+    if (hx && document.activeElement !== hx) hx.value = h.slice(1);
+    pop?.querySelectorAll('.cm-ch').forEach((el, i) => { if (document.activeElement !== el) el.value = String(parseInt(h.slice(1 + i * 2, 3 + i * 2), 16)); });
+    pop?.querySelector('.cm-code')?.classList.remove('is-auto');
+  };
+  // il colore dei testi di prova: ridisegnare tutti quei caratteri grandi costa, quindi al massimo ogni 90 ms (e l'ultimo
+  // sempre), e solo nella colonna dei caratteri (non tutta la pagina): i pomelli intanto restano fluidi
+  const prop = isInk ? '--spec-ink' : '--spec-paper';
+  let lastTint = 0, tintTimer = 0;
+  const tint = () => {
+    if (!live) return;
+    const wait = 90 - (performance.now() - lastTint);
+    if (wait > 0) { clearTimeout(tintTimer); tintTimer = setTimeout(tint, wait); return; }
+    lastTint = performance.now();
+    const app = document.querySelector('.app');
+    if (!app) return;
+    if (!app.classList.contains('tinted') || (!isInk && !app.classList.contains('papered'))) { app.classList.add('tinted'); if (!isInk) app.classList.add('papered'); }
+    (app.querySelector(':scope > .body, main') ?? app).style.setProperty(prop, current());
+  };
+  // quando .NET ha ridisegnato con il colore definitivo, l'anteprima si toglie (vale di nuovo quello della pagina)
+  const untint = () => { live = false; clearTimeout(tintTimer); const app = document.querySelector('.app'); (app?.querySelector(':scope > .body, main') ?? app)?.style.removeProperty(prop); };
+  let timer = 0;
+  // final: si lascia il pomello (o si scrive un valore): il colore va a .NET. Durante il trascinamento solo l'anteprima;
+  // dalla tastiera, a colpi singoli, si manda dopo una breve pausa
   const send = (final, hex) => {
-    if (hex !== undefined) exact = hex;
+    pinned = hex ?? null;
     clearTimeout(timer);
-    const now = performance.now();
-    if (!final && now - last < 60) { timer = setTimeout(() => send(true), 60); return; }
-    last = now;
-    dotnet.invokeMethodAsync('OnWheel', exact ?? hslToHex(c.h, c.s, c.l), isInk).catch(() => { });
-    exact = null;
+    if (!final) { schedule(); timer = setTimeout(() => send(true, pinned ?? undefined), 350); return; }
+    schedule();
+    dotnet.invokeMethodAsync('OnWheel', current(), isInk).then(untint, untint);
   };
   // il contagocce: un colore preso dallo schermo. Dove c'è (Chrome, Edge) si usa EyeDropper; Safari non ce l'ha (vedi sotto)
   const take = (v, final) => {
     const h = toHex(v); if (!h) return;
-    Object.assign(c, hexToHsl(h)); draw(); send(final, h);
+    Object.assign(c, hexToHsl(h)); send(final, h);
   };
   // il clic arriva direttamente sul campo colore trasparente sopra l'icona (ColorMenu.razor). Dove c'è EyeDropper quel
   // clic si ferma e si apre il contagocce del browser; altrimenti (Safari) si apre il selettore di macOS, il cui pannello
   // ("Mostra colori…") ha la lente per prendere un colore da tutto lo schermo
-  const eye = root.closest('.cm-pop')?.querySelector('.cm-eye-in');
+  const eye = pop?.querySelector('.cm-eye-in');
   if (eye) {
     eye.onpointerdown = eye.onfocus = () => { eye.value = hslToHex(c.h, c.s, c.l).toLowerCase(); };   // parte dal colore attuale
     eye.onclick = e => {
@@ -683,13 +769,20 @@ export function colorWheel(root, dotnet, hex, isInk) {
     const k = bar.dataset.k;
     const read = e => {
       const rc = bar.getBoundingClientRect(), r = inset(bar);
-      c[k] = Math.round(Math.min(1, Math.max(0, (e.clientX - rc.left - r) / Math.max(1, rc.width - 2 * r))) * max[k]);
+      c[k] = Math.min(1, Math.max(0, (e.clientX - rc.left - r) / Math.max(1, rc.width - 2 * r))) * max[k];
+      pinned = null;
     };
     bar.onpointerdown = e => {
       e.preventDefault(); bar.focus(); bar.setPointerCapture(e.pointerId);
-      read(e); draw(); send(false);
-      bar.onpointermove = m => { read(m); draw(); send(false); };
-      bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = null; send(true); };
+      root._dragging = true;
+      clearTimeout(timer);
+      read(e); schedule();
+      bar.onpointermove = m => { read(m); schedule(); };
+      bar.onpointerup = bar.onpointercancel = () => {
+        bar.onpointermove = null; root._dragging = false;
+        // il valore si arrotonda solo alla fine, e il pomello va esattamente lì
+        Object.assign(c, round()); send(true);
+      };
     };
     // il valore scritto a mano: solo cifre, entro il massimo; si applica con Invio o uscendo dalla casella;
     // le frecce su e giù lo cambiano di 1 (Shift: 10) e lo applicano subito
@@ -698,7 +791,7 @@ export function colorWheel(root, dotnet, hex, isInk) {
       const commit = () => {
         const n = parseInt(box.value, 10);
         if (!Number.isNaN(n)) { c[k] = Math.min(max[k], Math.max(0, n)); send(true); }
-        box.value = String(c[k]); draw();
+        box.value = String(Math.round(c[k])); schedule();
       };
       box.oninput = () => {
         const v = box.value.replace(/\D/g, '').slice(0, 3);
@@ -713,17 +806,17 @@ export function colorWheel(root, dotnet, hex, isInk) {
         e.preventDefault(); e.stopPropagation();
         const step = e.shiftKey ? 10 : 1;
         c[k] = Math.min(max[k], Math.max(0, (parseInt(box.value, 10) || 0) + (e.key === 'ArrowUp' ? step : -step)));
-        box.value = String(c[k]); draw(); send(false);
+        box.value = String(c[k]); send(false);
       };
       box.onfocus = () => setTimeout(() => box.select(), 0);   // dopo il clic, che altrimenti toglie la selezione (Safari)
     }
     // da tastiera: le frecce spostano il pomello di 1 (Shift: 10)
     bar.onkeydown = e => {
       const step = e.shiftKey ? 10 : 1;
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') c[k] = Math.max(0, c[k] - step);
-      else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') c[k] = Math.min(max[k], c[k] + step);
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') c[k] = Math.max(0, Math.round(c[k]) - step);
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') c[k] = Math.min(max[k], Math.round(c[k]) + step);
       else return;
-      e.preventDefault(); e.stopPropagation(); draw(); send(false);
+      e.preventDefault(); e.stopPropagation(); send(false);
     };
   }
   draw();
@@ -737,12 +830,24 @@ const MERGED = [
   ['.dd-list', '.dd', ':scope > .dd-btn, :scope > .dd-field'],
   ['.cm-pop', '.cm', ':scope > .cm-btn'],
   ['.menu-pop', '.menu', ':scope > .menu-btn'],
-  ['.fold-pop', '.fold', ':scope > .fold-btn'],
-  ['.cred-pop', '.cred-dd', ':scope > .cred-btn'],
 ];
 const SQ_N = 4;            // superellisse come gli squircle dei pulsanti (squircle.css)
-const merged = new Map();  // riquadro → { wrap, trig, svg, path, filter, ro }
-let mergeIds = 0;          // per dare a ogni ombra un id suo
+const merged = new Map();  // riquadro → { wrap, trig, svg, path, ro }
+
+// I menu di Blazor Blueprint partono dal bordo sinistro del loro comando (se c'è spazio; se no la libreria li sposta).
+// Per corpo e spaziatura il comando è tutto il riquadro (campo, "pt" e freccia), e per il nome della famiglia nel catalogo
+// tutto il pulsante doppio (data-menu-anchor), non solo la freccia che apre il menu: il menu si sposta a sinistra
+// quanto la freccia dista dall'inizio del comando
+function alignMenus() {
+  for (const m of document.querySelectorAll('[role=menu][data-state=open]')) {
+    const t = document.getElementById(m.getAttribute('aria-labelledby') || '');
+    const g = t?.closest('[data-slot=input-group], [data-menu-anchor]');
+    if (!g) continue;
+    const dx = t.getBoundingClientRect().left - g.getBoundingClientRect().left;
+    m.style.marginLeft = `${-Math.round(dx)}px`;
+  }
+}
+new MutationObserver(alignMenus).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state'] });
 
 function mergedPops() {
   // l'osservatore risponde prima che la pagina venga ridisegnata: il riquadro compare già attaccato, senza scatti
@@ -766,24 +871,10 @@ function syncMerged() {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'merge-shape'); svg.setAttribute('aria-hidden', 'true');
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      // l'ombra della tendina aperta (la stessa dei pulsanti, --btn-shadow): un filtro SVG sul contorno,
-      // non un filter CSS sull'svg, che in Safari taglierebbe tutta la forma (l'svg è largo 1px e il disegno sta fuori)
-      const fid = 'msh' + (++mergeIds);
-      const filter = document.createElementNS('http://www.w3.org/2000/svg', 'filter');
-      filter.setAttribute('id', fid); filter.setAttribute('filterUnits', 'userSpaceOnUse');
-      filter.setAttribute('color-interpolation-filters', 'sRGB');
-      const drop = document.createElementNS('http://www.w3.org/2000/svg', 'feDropShadow');
-      drop.setAttribute('dx', '0'); drop.setAttribute('dy', '4'); drop.setAttribute('stdDeviation', '6');
-      drop.setAttribute('flood-color', '#000'); drop.setAttribute('flood-opacity', '0.10');
-      filter.appendChild(drop);
-      const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-      defs.appendChild(filter);
-      svg.appendChild(defs);
-      path.setAttribute('filter', `url(#${fid})`);
       svg.appendChild(path);
       wrap.classList.add('merged');
       wrap.insertBefore(svg, wrap.firstChild);
-      const m = { wrap, trig, pop, svg, path, filter, ro: new ResizeObserver(() => drawMerged(m)) };
+      const m = { wrap, origin: wrap, trig, pop, svg, path, ro: new ResizeObserver(() => drawMerged(m)) };
       m.ro.observe(pop); m.ro.observe(trig);
       merged.set(pop, m);
       drawMerged(m);
@@ -792,7 +883,7 @@ function syncMerged() {
 }
 
 function drawMerged(m) {
-  const w = m.wrap.getBoundingClientRect();
+  const w = m.origin.getBoundingClientRect();   // le coordinate partono da qui (di solito la tendina stessa)
   const rel = r => ({ l: r.left - w.left, r: r.right - w.left, t: r.top - w.top, b: r.bottom - w.top });
   const t = rel(m.trig.getBoundingClientRect()), p = rel(m.pop.getBoundingClientRect());
   // la tendina dentro il riquadro del testo di prova: la linguetta arriva fino al bordo del riquadro
@@ -835,9 +926,94 @@ function drawMerged(m) {
     }
   });
   m.path.setAttribute('d', d + 'Z');
-  // la zona dell'ombra: tutta la forma con un margine per la sfocatura
-  const x0 = Math.min(t.l, p.l) - 40, x1 = Math.max(t.r, p.r) + 40;
-  const y0 = Math.min(fy(T), fy(B), fy(J)) - 40, y1 = Math.max(fy(T), fy(B), fy(J)) + 50;
-  m.filter.setAttribute('x', x0); m.filter.setAttribute('y', y0);
-  m.filter.setAttribute('width', x1 - x0); m.filter.setAttribute('height', y1 - y0);
 }
+
+// Alfabeto a sinistra dell'elenco: si accende la lettera di ciò che si sta guardando. In ordine:
+//  1. la lettera appena cliccata, finché non si scorre a mano (il clic fa saltare l'elenco, azJumpList, e il catalogo, azJumpCatalog;
+//     in fondo a una colonna la sezione non può salire in cima);
+//  2. nella pagina di una famiglia (o di un suo stile), la lettera della famiglia aperta;
+//  3. altrimenti segue l'ultima colonna mossa a mano: l'elenco delle famiglie (la prima famiglia in vista)
+//     o il catalogo (la prima riga o scheda in vista).
+// "In vista" vuol dire visibile per più di metà; in fondo a una colonna le ultime voci non salgono mai in cima: vale l'ultima.
+let azQueued = false, azFrom = 'view', azPin = null;
+function azFirstVisible(box, items) {
+  if (!box || !items.length) return null;
+  if (box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 2) return items[items.length - 1].dataset.letter;
+  const top = box.getBoundingClientRect().top;
+  for (const el of items) {
+    const r = el.getBoundingClientRect();
+    if (r.height && (r.top + r.bottom) / 2 >= top) return el.dataset.letter;
+  }
+  return null;
+}
+function azUpdate() {
+  azQueued = false;
+  const az = document.querySelector('.az');
+  if (!az) return;
+  const list = document.querySelector('.fam-list');
+  const view = document.querySelector('main > .view');
+  const open = list?.querySelector(':scope > li > .fam-row > button[aria-current="true"]')?.closest('li').dataset.letter;
+  const catalog = [...(view?.querySelectorAll('.catalog-list [data-letter], .catalog-grid [data-letter]') ?? [])];
+  const fromList = () => azFirstVisible(list, list ? [...list.querySelectorAll(':scope > li[data-letter]')] : []);
+  const letter = azPin ?? open ?? (azFrom === 'list' || !catalog.length ? fromList() : azFirstVisible(view, catalog));
+  for (const b of az.querySelectorAll('button[data-letter]')) b.classList.toggle('on', b.dataset.letter === letter);
+}
+// Un clic su una lettera porta la sua sezione dell'elenco in cima, con la lettera della sezione alla stessa altezza della A
+// dell'alfabeto (come la prima sezione a elenco fermo in cima); la linea sopra la sezione resta appena fuori.
+// In fondo all'elenco si scende fin dove si può.
+function azJumpList(letter) {
+  const list = document.querySelector('.fam-list');
+  const first = document.querySelector('.az button');
+  const li = list?.querySelector(`:scope > .letter[data-section="${CSS.escape(letter)}"]`);
+  if (!li || !first) return;
+  const cs = getComputedStyle(li), r = li.getBoundingClientRect(), a = first.getBoundingClientRect();
+  const mid = r.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop) + parseFloat(cs.lineHeight) / 2;
+  list.scrollTop = Math.round(list.scrollTop + mid - (a.top + a.height / 2));   // a pixel interi: Safari tronca le frazioni
+}
+// Un clic su una lettera porta anche il catalogo alla prima famiglia con quella lettera. Il catalogo è a scorrimento virtuale:
+// si salta dove dovrebbe essere (indice × altezza della riga, da data-az di CatalogView), poi si aggiusta sulla riga vera
+// appena è disegnata, finché resta ferma (o finché non si scorre a mano).
+// Nell'elenco la riga va proprio in cima alla colonna, sotto il bordo dell'intestazione: il margine superiore della vista resta
+// fuori, altrimenti ci si vedrebbe la linea di fondo della riga prima (due linee sopra il primo font). Nella griglia le file non
+// hanno linee: si tiene il margine, come in cima al catalogo, così le schede non toccano l'intestazione.
+let azJump = 0;
+function azJumpCatalog(letter) {
+  const view = document.querySelector('main > .view');
+  const cat = view?.querySelector('.catalog[data-az]');
+  const box = cat?.querySelector('.catalog-list, .catalog-grid');
+  if (!box) return;
+  const at = new Map(cat.dataset.az.split(',').filter(Boolean).map(x => { const [l, i] = x.split(':'); return [l, +i]; }));
+  if (!at.has(letter)) return;
+  const pad = box.matches('.catalog-grid') ? parseFloat(getComputedStyle(view).paddingTop) || 0 : 0;
+  const offset = el => el.getBoundingClientRect().top - view.getBoundingClientRect().top - pad;
+  view.scrollTop += offset(box) + at.get(letter) * +cat.dataset.azH;
+  const run = ++azJump;
+  let tries = 40, still = 0;
+  const fine = () => {
+    if (run !== azJump || azPin !== letter) return;
+    const el = box.querySelector(`[data-letter="${CSS.escape(letter)}"]`);
+    if (el) {
+      const d = offset(el.closest('.grid-row') ?? el);
+      const before = view.scrollTop;
+      if (Math.abs(d) >= 1) view.scrollTop += d;
+      still = view.scrollTop === before ? still + 1 : 0;   // in fondo al catalogo non si può salire oltre
+    }
+    if (still < 3 && --tries > 0) requestAnimationFrame(fine);
+  };
+  requestAnimationFrame(fine);
+}
+function azQueue() { if (!azQueued) { azQueued = true; requestAnimationFrame(azUpdate); } }
+// chi guida lo decide la mano (rotella, dito, tastiera, barra di scorrimento), non gli scorrimenti fatti dall'app
+const azHand = e => {
+  const t = e.target instanceof Element ? e.target : null;
+  const b = t?.closest('.az button[data-letter]');
+  if (b) { if (e.type === 'click' && !b.disabled) { azPin = b.dataset.letter; azJumpList(azPin); azJumpCatalog(azPin); azQueue(); } return; }
+  const col = t?.closest('.fam-list, main > .view');
+  if (!col || e.type === 'click') return;
+  azFrom = col.matches('.fam-list') ? 'list' : 'view'; azPin = null; azQueue();
+};
+['wheel', 'touchstart', 'keydown', 'pointerdown', 'click'].forEach(t => document.addEventListener(t, azHand, { capture: true, passive: true }));
+document.addEventListener('scroll', e => { if (e.target instanceof Element && e.target.matches('.fam-list, main > .view')) azQueue(); }, { capture: true, passive: true });
+window.addEventListener('resize', azQueue, { passive: true });
+// righe che cambiano (filtri, ricerca, ordine, elenco/griglia, pagina aperta) o alfabeto ridisegnato
+new MutationObserver(azQueue).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-current'] });

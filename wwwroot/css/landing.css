@@ -1,22 +1,261 @@
-/* Presentazione all'indirizzo "/" (per ora vuota) e scelta tra presentazione e app (vedi index.html, classe is-app) */
+/* Presentazione all'indirizzo "/" e scelta tra presentazione e app (vedi index.html, classe is-app).
+   Stessi colori, caratteri e forme dell'app: carta chiara, inchiostro, matita blu, filetti sottili, etichette maiuscole spaziate */
 html:not(.is-app) #app { display: none; }
 html.is-app .landing { display: none; }
-
-.landing {
-  min-height: 100%; min-height: 100dvh;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
-  padding: 24px 16px; box-sizing: border-box;
-}
-.landing-logo {
-  display: flex; flex-direction: column; margin: 0;
-  font-family: var(--f-display); font-weight: 700; letter-spacing: -.035em;
-  font-size: clamp(48px, 12vw, 96px); line-height: .95;
-}
-.landing-logo .dim { color: var(--muted); font-weight: 400; }
-.landing-open {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 10px 18px; border-radius: 7px;
-  background: var(--ink); color: var(--paper); text-decoration: none; font-weight: 500;
-}
-.landing-open:hover { background: var(--proof); }
 html:not(.is-app) body { overflow: auto; }   /* l'app scorre dentro le sue colonne, la presentazione scorre tutta */
+html:not(.is-app) { scroll-behavior: smooth; }
+
+/* la testata è larga quanto la finestra, come nell'app; il resto della pagina sta in una colonna centrale */
+.landing { padding: 0; box-sizing: border-box; }   /* niente margine sotto: il piè di pagina chiude la pagina */
+.landing > .lp-main, .landing > .lp-foot { max-width: 1180px; margin-inline: auto; }
+.landing a { color: inherit; }
+.landing .ph { width: 1em; height: 1em; flex: none; }
+
+/* in alto, con le stesse misure della testata dell'app (layout.css, header): due righe da 38px, il logo alto quanto le due,
+   la cartella e il menu nella prima riga, a destra. Così logo, cartella e menu restano fermi passando dalla presentazione all'app */
+/* per ora una riga sola: il logo su una riga (non su tre come nell'app), cartella e menu alla stessa altezza dell'app */
+.lp-top { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 38px; column-gap: 20px; padding-block: 14px 12px; }
+/* sempre in vista, come la testata dell'app: ferma in alto mentre la pagina scorre, sul colore della carta, con il filetto sotto */
+.lp-top { position: sticky; top: 0; z-index: 20; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.lp-logo { grid-column: 1; grid-row: 1; align-self: center; display: flex; flex-direction: row; gap: .25em; text-decoration: none;
+  --logo-lh: calc((38px * 2 + 8px) / 3); font-family: var(--f-display); font-weight: 700; letter-spacing: -.035em;
+  font-size: calc(var(--logo-lh) * 1.02); line-height: var(--logo-lh); justify-self: start; }
+.lp-logo .dim, .lp-soft { color: var(--ink-muted); font-weight: 400; }
+.lp-logo:hover .dim { color: var(--proof-hover); }
+.lp-acts { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.lp-links { display: flex; align-items: center; gap: 22px; margin-right: 14px; font-size: 14px; }
+.lp-links a { text-decoration: none; color: var(--ink-muted); }
+.lp-links a:hover { color: var(--proof-hover); }
+.lp-acts .fold-btn { text-decoration: none; color: var(--ink); background: var(--sheet); }
+/* chiaro/scuro fuori dal menu, solo icone, alto quanto la cartella e il menu */
+.lp-acts .lp-theme { background: var(--sheet); }
+.lp-acts .lp-theme button { height: 27px; font-size: 16px; }
+.landing .lp-theme-menu { display: none; }
+@media (max-width: 480px) {   /* sul telefono chiaro/scuro sta nel menu, accanto al logo non c'è posto */
+  .lp-acts .lp-theme { display: none; }
+  .landing .lp-theme-menu { display: flex; }
+  .landing .menu-sep.lp-theme-menu { display: block; }
+}
+/* il menu: senza Blazor non c'è la forma unita al pulsante dell'app, quindi un riquadro staccato con il bordo blu */
+#lp-menu .menu-pop { top: calc(100% + 6px); border-color: var(--proof); border-radius: 10px; }
+#lp-menu.open .menu-btn { --sq-bc: var(--proof); }
+#lp-menu .menu-pop[hidden] { display: none; }
+
+/* i pulsanti: pieni d'inchiostro, blu al passaggio, angoli come quelli dell'app */
+.lp-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; box-sizing: border-box; border-radius: 7px;
+  background: var(--ink); color: var(--paper) !important; text-decoration: none; font-weight: 500; font-size: 14px;
+  transition: background .12s; }
+.lp-btn:hover { background: var(--proof-hover); color: var(--on-proof) !important; }
+.lp-btn-big { height: 44px; padding: 0 20px; font-size: 15px; border-radius: 8px; }
+.lp-btn-big .ph { width: 18px; height: 18px; }
+.lp-link { display: inline-flex; align-items: center; gap: 6px; color: var(--proof) !important; text-decoration: none; font-weight: 500; }
+.lp-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* il titolo: grande, stretto, in Inter Display; la seconda metà in grigio, come "efore" nel logo */
+.lp-hero { padding: clamp(56px, 10vw, 120px) 0 clamp(40px, 6vw, 72px); max-width: 920px; }
+.lp-kicker, .lp-label { margin: 0 0 18px; font-family: var(--f-data); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--proof); }
+.lp-hero h1 { margin: 0; font-size: clamp(40px, 6.6vw, 78px); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; }
+.lp-lede { margin: 26px 0 0; max-width: 620px; font-size: clamp(16px, 1.6vw, 19px); line-height: 1.5; color: var(--ink-muted); }
+.lp-ctas { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; margin-top: 34px; }
+
+/* la parete dei caratteri: righe come quelle del catalogo, separate da filetti */
+.lp-wall { border-top: 1px solid var(--rule); }
+.lp-row { padding: 16px 0 10px; border-bottom: 1px solid var(--rule); min-width: 0; }
+.lp-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.lp-name { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 6px; background: var(--proof); color: var(--on-proof); font-weight: 600; }
+.lp-style, .lp-fmt { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); }
+.lp-fmt { color: var(--ink-muted); letter-spacing: .02em; }
+.lp-spec { margin: 8px 0 0; font-size: clamp(30px, 5.2vw, 64px); line-height: 1.2; color: var(--spec-auto-ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: normal; font-feature-settings: normal; }
+
+/* le sezioni: un'etichetta maiuscola blu, un titolo, poi il contenuto */
+/* lo spazio sopra ogni sezione; raggiunta da un link, la sezione si ferma con l'etichetta poco sotto la barra in alto
+   (barra ~65px + 28px di respiro), senza tutto lo spazio vuoto che la separa dalla precedente */
+.lp-section { --lp-gap: clamp(64px, 9vw, 112px); padding: var(--lp-gap) 0 0; scroll-margin-top: calc(93px - var(--lp-gap)); }
+.lp-section h2, .lp-end h2 { margin: 0 0 40px; max-width: 760px; font-size: clamp(28px, 3.6vw, 44px); line-height: 1.08; letter-spacing: -.03em; font-weight: 700; }
+.lp-section h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: -.01em; font-weight: 600; }
+.lp-section p:not(.lp-label) { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink-muted); }
+
+/* tre passi, numerati in blu */
+/* Come funziona: tre righe su due colonne, l'immagine alternata a sinistra e a destra del testo */
+.lp-how { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+.lp-how > li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px clamp(36px, 6vw, 88px); align-items: center; padding: 44px 0; }
+.lp-how > li + li { border-top: 1px solid var(--rule); }
+.lp-how > li:nth-child(even) .lp-vis { order: 2; }
+.lp-vis { position: relative; }
+.lp-vis-box { aspect-ratio: 4 / 3; border-radius: 10px; background: var(--proof-soft); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--ink); }
+.landing .lp-vis-box .lp-vis-ico { width: 72px; height: 72px; opacity: .85; }
+.lp-vis-cap { font: 500 11.5px/1 var(--f-data); letter-spacing: .08em; text-transform: uppercase; }
+.lp-how-text .lp-n { margin-bottom: 18px; }
+.lp-section .lp-how-text h3 { margin: 0 0 14px; font-size: clamp(22px, 2.4vw, 30px); line-height: 1.15; letter-spacing: -.025em; font-weight: 700; }
+.lp-section .lp-how-text p { font-size: 16px; line-height: 1.6; max-width: 46ch; }
+.lp-section .lp-how-text p + p { margin-top: 12px; }
+.lp-hl { color: var(--proof); }
+.lp-how-text .lp-link { margin-top: 24px; }
+.lp-n { display: block; margin-bottom: 18px; font: 600 13px/1 var(--f-data); color: var(--proof); }
+
+/* le funzioni: una griglia di schede leggere, icona Material Symbols, titolo e testo */
+.lp-feats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
+.lp-feat { padding: 26px 28px 30px 0; border-bottom: 1px solid var(--rule); }
+.lp-feat:not(:nth-child(3n + 1)) { padding-left: 28px; border-left: 1px solid var(--rule); }
+.landing .lp-ico { width: 24px; height: 24px; color: var(--proof); margin-bottom: 18px; display: block; }
+/* Privacy: le stesse caselle delle funzioni, su due colonne */
+.lp-feats.lp-priv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lp-priv .lp-feat:nth-child(odd) { padding-left: 0; border-left: 0; }
+.lp-priv .lp-feat:nth-child(even) { padding-left: 28px; border-left: 1px solid var(--rule); }
+.lp-section .lp-priv .lp-feat p { max-width: 52ch; }
+
+/* About: due colonne di testo */
+.lp-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 56px; border-top: 1px solid var(--ink); padding-top: 22px; }
+.lp-section .lp-cols p { font-size: 16px; line-height: 1.6; }
+
+/* FAQ: domande che si aprono, separate da filetti; il segno + ruota in × quando la risposta è aperta */
+.lp-qa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; align-items: start; }
+.lp-qa-col { border-top: 1px solid var(--ink); }
+.lp-qa details { border-bottom: 1px solid var(--rule); }
+.lp-qa summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; cursor: pointer; list-style: none;
+  font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.lp-qa summary::-webkit-details-marker { display: none; }
+.lp-qa summary::after { content: "+"; flex: none; font: 400 22px/1 var(--f-ui); color: var(--proof); transition: transform .15s; }
+.lp-qa details[open] summary::after { transform: rotate(45deg); }
+.lp-qa details[open] summary { color: var(--proof); }   /* la domanda aperta resta blu */
+.lp-qa summary:hover { color: var(--proof-hover); }
+.lp-section .lp-qa p { max-width: 720px; padding: 0 0 20px; }
+
+/* in fondo: l'invito ad aprire l'app, su un foglio */
+.lp-end { margin-top: clamp(64px, 9vw, 112px); padding: clamp(40px, 6vw, 72px) clamp(24px, 5vw, 64px); border-radius: 10px; background: var(--sheet); border: 1px solid var(--rule); }
+.lp-end h2 { margin-bottom: 10px; }
+.lp-end p { margin: 0 0 28px; color: var(--ink-muted); font-size: 16px; }
+
+/* piè di pagina a colonne: il logo con una riga, poi Project, Developer e Follow; sotto, il copyright.
+   Una fascia azzurra (la matita blu stemperata nella carta) larga quanto la finestra, fino in fondo alla pagina:
+   esce dal margine del body (16px per lato) e rientra con il contenuto nella colonna centrale */
+:root { --foot-bg: #cfe0ff; --foot-rule: #a9c3f2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --foot-bg: #172447; --foot-rule: #2a3c6e; } }
+:root[data-theme="dark"] { --foot-bg: #172447; --foot-rule: #2a3c6e; }
+.lp-foot { --foot-muted: color-mix(in srgb, var(--proof) 55%, var(--ink));
+  margin-top: 64px; padding: 56px max(16px, calc((100% + 32px - 1180px) / 2)) 32px; font-size: 14px; color: var(--foot-muted); background: var(--foot-bg); }
+.landing > .lp-foot { max-width: none; margin-inline: -16px; }
+.lp-foot-cols { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 36px 40px; }
+.lp-foot .lp-logo { --logo-lh: 22px; display: inline-flex; color: var(--ink); }
+.lp-foot .lp-logo .dim { color: var(--foot-muted); }
+.lp-foot-brand p { margin: 14px 0 0; max-width: 34ch; line-height: 1.55; }
+.lp-foot-col { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.lp-foot-k { margin: 0 0 4px; font-family: var(--f-data); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--proof); }
+.lp-foot-col a { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
+.landing .lp-foot-col .ph { width: 16px; height: 16px; flex: none; color: var(--foot-muted); }
+.lp-foot-col a:hover, .lp-foot-col a:hover .ph { color: var(--proof-hover); }
+.lp-foot-base { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--foot-rule); font-size: 13px; }
+.lp-foot-base a { color: inherit; text-decoration: none; }
+.lp-foot-base a:hover { color: var(--proof-hover); }
+
+/* Segnalazioni (per ora la sezione non è nella pagina): a sinistra il tipo (bug o idea) e l'introduzione, a destra lo stesso modulo dell'app */
+.lp-fb-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 28px 56px; border-top: 1px solid var(--ink); padding-top: 22px; }
+.lp-fb-side { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+.lp-section p.lp-fb-intro { font-size: 16px; line-height: 1.6; max-width: 42ch; }
+.lp-fb-main .fb-form, .lp-fb-main .fb-done { max-width: none; }
+.lp-fb .fb-done { margin: 0; }
+.lp-section .fb-done p { margin: 4px 0 12px; }
+
+/* Crediti: lo stesso elenco della pagina dei crediti dell'app */
+.lp-credits .cr-list { max-width: none; margin: 0; padding-top: 22px; border-top: 1px solid var(--ink); font-size: 15px; gap: 12px 40px; }
+.lp-credits .cr-list a { color: var(--proof); text-decoration: none; }
+.lp-credits .cr-list a:hover { text-decoration: underline; }
+
+/* Licenza: cosa si può fare, a quale condizione, cosa resta fuori */
+.lp-lic { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
+.lp-lic > div { padding: 22px 28px 0 0; }
+.lp-lic > div + div { padding-left: 28px; border-left: 1px solid var(--rule); }
+.lp-section p.lp-lic-more { margin-top: 32px; font-size: 14px; }
+.lp-lic-more a { color: var(--proof); text-decoration: none; }
+.lp-lic-more a:hover { text-decoration: underline; }
+
+/* Compatibilità: i sei browser più usati in fila, ognuno con il suo logo, separati da filetti come le funzioni */
+.lp-browsers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
+.lp-browsers li { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 12px 28px; text-align: center; }
+.lp-browsers li + li { border-left: 1px solid var(--rule); }
+.lp-browsers img { width: 56px; height: 56px; display: block; margin-bottom: 4px; }
+.lp-br-name { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.lp-br-ok { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-data); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ok); }
+.landing .lp-br-ok .ph { width: 14px; height: 14px; }
+.lp-section p.lp-compat-note { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--rule); }
+
+/* schermi stretti: una colonna, niente collegamenti in alto (resta la porta d'ingresso) */
+@media (max-width: 860px) {
+  .lp-feats, .lp-feats.lp-priv { grid-template-columns: minmax(0, 1fr); }
+  .lp-priv .lp-feat:nth-child(even) { padding-left: 0; border-left: 0; }
+  .lp-feat, .lp-feat:not(:nth-child(3n + 1)) { padding-left: 0; padding-right: 0; border-left: 0; }
+  .lp-how > li { grid-template-columns: minmax(0, 1fr); padding: 32px 0; }
+  .lp-how > li:nth-child(even) .lp-vis { order: 0; }
+  .landing .sg-squig { display: none; }   /* su una colonna i ghirigori uscirebbero dallo schermo */
+  .lp-top { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; }
+  .lp-logo { --logo-lh: 20px; }   /* sul telefono il logo è più piccolo, così sta accanto ai pulsanti */
+  .lp-links { display: none; }   /* sul telefono le sezioni sono nel menu */
+  .lp-cols { grid-template-columns: minmax(0, 1fr); }
+  .lp-qa { grid-template-columns: minmax(0, 1fr); }
+  .lp-qa-col + .lp-qa-col { border-top: 0; }   /* su una colonna le domande proseguono senza un secondo filetto */
+  .lp-fb-grid, .lp-lic { grid-template-columns: minmax(0, 1fr); }
+  .lp-lic > div, .lp-lic > div + div { padding-left: 0; padding-right: 0; border-left: 0; }
+  .lp-lic > div + div { border-top: 1px solid var(--rule); margin-top: 22px; }
+  .lp-credits .cr-list { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .lp-credits .cr-list dd + dt { margin-top: 12px; }
+  .lp-acts .fold-btn span { display: none; }   /* sul telefono la cartella è solo l'icona */
+  .lp-foot-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lp-foot-brand { grid-column: 1 / -1; }
+  .lp-browsers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lp-browsers li:nth-child(3n + 1) { border-left: 0; }
+  .lp-browsers li:nth-child(n + 4) { border-top: 1px solid var(--rule); }
+}
+
+/* ---- segni a mano (Scribble Guru, "Thin accents"): le parole chiave cerchiate, sottolineate, segnate, come le correzioni
+   a matita blu sulle bozze. Il tratto resta sottile a ogni misura (non si allarga con il segno) e si disegna entrando in vista ---- */
+.sg-w { position: relative; white-space: nowrap; }
+.landing .sg { position: absolute; pointer-events: none; overflow: visible; fill: none; color: var(--proof); }
+.landing .sg path { stroke: currentColor; stroke-width: 2.6px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.landing .sg.sg-thin path { stroke-width: 2px; }
+/* cerchiata: un ovale intorno alla parola, un po' più largo di lei */
+.landing .sg-ring { left: -.32em; top: -.2em; width: calc(100% + .8em); height: calc(100% + .42em); }
+.landing .sg-ring2 { transform: rotate(-3deg); }
+/* sottolineata: una riga sotto, larga quanto la parola */
+.landing .sg-under { left: -.04em; width: calc(100% + .08em); top: 100%; height: .16em; margin-top: -.02em; }
+.lp-lede .sg-under { height: .45em; margin-top: .02em; }
+/* scintille e stella: piccole, appena fuori dall'angolo in alto a destra */
+.landing .sg-spark { width: .42em; height: .42em; position: relative; display: inline-block; vertical-align: top; margin: -.12em 0 0 .02em; }
+.landing .sg-star { width: .55em; height: .55em; right: -.75em; top: -.1em; }
+.landing .sg-burst { width: 30px; height: 36px; left: -26px; top: -24px; transform: rotate(-12deg); }
+/* i numeri dei passi, cerchiati come una correzione */
+.lp-n.sg-w { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: -6px; }
+.landing .sg-dot { inset: 0; width: 100%; height: 100%; }
+/* i ghirigori accanto alle immagini di "How it works", sul bordo esterno, come segni a margine della bozza */
+.landing .sg-squig { width: 96px; height: 80px; top: 50%; left: -64px; transform: translateY(-50%) rotate(-10deg); }
+.lp-how > li:nth-child(even) .sg-squig { left: auto; right: -64px; transform: translateY(-50%) rotate(8deg); }
+@media (max-width: 1340px) {   /* senza margine ai lati della colonna, il ghirigoro sta sul bordo dell'immagine */
+  .landing .sg-squig { left: -6px; }
+  .lp-how > li:nth-child(even) .sg-squig { left: auto; right: -6px; }
+}
+/* la freccia che porta al pulsante, in fondo */
+.sg-btn2 { display: inline-block; }
+.landing .sg-arrow { width: 70px; height: 34px; left: calc(100% + 14px); top: 50%; transform: translateY(-50%) scaleX(-1); }
+.lp-strong { color: var(--ink); }
+
+/* il disegno: il tratto parte nascosto e si traccia (pathLength 1 in index.html); senza JavaScript o con meno animazioni, già disegnato */
+.sg-anim .landing .sg path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.sg-anim .landing .sg.on path { animation: sg-draw .9s cubic-bezier(.6, .1, .3, 1) forwards; }
+.sg-anim .landing .sg.on path:nth-child(2) { animation-delay: .25s; }
+.sg-anim .landing .sg.on path:nth-child(3) { animation-delay: .4s; }
+.sg-anim .landing .sg.on path:nth-child(4) { animation-delay: .55s; }
+@keyframes sg-draw { to { stroke-dashoffset: 0; } }
+@media (max-width: 860px) {
+  .landing .sg-burst { left: -8px; top: -30px; }   /* dentro lo schermo, non oltre il bordo */
+}
+@media (max-width: 560px) {
+  .lp-foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-browsers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-browsers li:nth-child(n) { border-left: 0; border-top: 0; }
+  .lp-browsers li:nth-child(2n) { border-left: 1px solid var(--rule); }
+  .lp-browsers li:nth-child(n + 3) { border-top: 1px solid var(--rule); }
+}
+@media (max-width: 380px) {
+  .lp-lede .sg-w { white-space: normal; }   /* su schermi molto stretti la frase va a capo: senza la riga sotto */
+  .lp-lede .sg-w .sg { display: none; }
+}

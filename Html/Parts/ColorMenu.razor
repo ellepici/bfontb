@@ -1,84 +1,100 @@
-@* Colore dei testi di prova, uno per volta: testo (Ink = true) o sfondo (barre HSL, tavolozza, recenti, codice HEX e RGB) *@
-<div class="@(open ? "dd cm open" : "dd cm")" @onkeydown="OnKey">
-    <button type="button" class="dd-btn cm-btn" aria-haspopup="dialog" aria-expanded="@(open ? "true" : "false")"
-            aria-label="@($"{Label} color: {Current ?? "theme"}")" title="@($"{Label} color: {Current ?? "theme"}")" @onclick="Toggle">
-        @* l'icona di Carbon con dentro il colore scelto: la barra sotto la A per il testo, quella sotto il secchiello per lo sfondo *@
-        @if (Ink)
-        {
-            <svg class="ph cm-ico" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true" focusable="false">@((MarkupString)Icons.Body("text--color"))@if (Current is { } ink) { <path class="cm-chip" d="M6 24H26V28H6z" style="@($"fill:{ink}")" /> }</svg>
-        }
-        else
-        {
-            <svg class="ph cm-ico" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true" focusable="false">@((MarkupString)Icons.Body("text--fill"))@if (Current is { } paper) { <path class="cm-chip" d="M4 26H28V30H4z" style="@($"fill:{paper}")" /> }</svg>
-        }
-        <Icon Name="chevron--down" Class="dd-caret" />
-    </button>
-    @if (open)
-    {
-        <div class="dd-back" @onclick="Close"></div>
-        <div class="cm-pop" role="dialog" aria-label="@($"{Label} color")">
-            <span class="cm-lab">@Label</span>
-            @* tre schede una sotto l'altra: il codice (HEX e R, G, B), le barre HSL, i colori pronti (quadrati) *@
-            @* il codice: esadecimale (il # è già davanti, uno scritto a mano si toglie da solo: vedi bfontb.js) e i tre canali RGB,
-               ognuno con il nome sotto; senza un colore scelto si legge, in grigio, quello del tema *@
-            <div class="@(Current is null ? "cm-card cm-code is-auto" : "cm-card cm-code")">
-                @* il contagocce, accanto al codice: un colore preso da qualunque punto dello schermo, anche fuori dal browser.
-                   Dove c'è EyeDropper (Chrome, Edge) si apre quello. Safari non lo ha e non lascia a una pagina prendere colori fuori
-                   dalla finestra: sopra l'icona c'è un vero campo colore trasparente, che apre i colori di macOS ("Mostra colori…",
-                   con la lente di sistema). Il clic deve essere quello della persona, per questo è un campo e non un pulsante *@
-                <label class="cm-eye" title="Pick a color from the screen">
-                    <Icon Name="eyedropper" />
-                    <input type="color" class="cm-eye-in" aria-label="@($"{Label}: pick a color from the screen")" />
-                </label>
-                <label class="cm-f cm-f-hex">
-                    <span class="cm-field"><span class="cm-hash" aria-hidden="true">#</span><input class="cm-hex" aria-label="@($"{Label} color, hexadecimal")"
-                           spellcheck="false" autocomplete="off" maxlength="7" value="@HexValue" @onchange="OnCode" /></span>
-                    <span class="cm-f-l">Hex</span>
-                </label>
-                @for (var i = 0; i < 3; i++)
+@* Colore dei testi di prova, uno per volta: testo (Ink = true) o sfondo (barre HSL, tavolozza, recenti, codice HEX e RGB).
+   Il pulsante e il riquadro sono un Popover di Blazor Blueprint; il contenuto (codice, barre, colori) è il nostro *@
+<BbPopover @bind-Open="open" @bind-Open:after="OnOpenChanged">
+    <BbPopoverTrigger AsChild>
+        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Class="tb-dd tb-color" data-cm="@(Ink ? "ink" : "paper")"
+                  Icon="@Caret" IconPosition="IconPosition.End" AriaLabel="@($"{Label} color: {Current ?? "theme"}")" title="@($"{Label} color: {Current ?? "theme"}")">
+            @* l'icona Material con dentro il colore scelto: la barra sotto la A per il testo, quella sotto il secchiello per lo sfondo.
+               Nei file di Google le due barre hanno spessori diversi: qui sono uguali (quella della A, 720×138 unità, vedi Icons.cs),
+               e la barra colorata copre quella dell'icona con le stesse coordinate *@
+            @if (Ink)
+            {
+                <svg class="ph cm-ico" viewBox="@Icons.ViewBox("format_color_text")" fill="currentColor" aria-hidden="true" focusable="false">@((MarkupString)Icons.Body("format_color_text"))@if (Current is { } ink) { <path class="cm-chip" d="M120 0v-138.46h720V0H120Z" style="@($"fill:{ink}")" /> }</svg>
+            }
+            else
+            {
+                <svg class="ph cm-ico" viewBox="@Icons.ViewBox("format_color_fill")" fill="currentColor" aria-hidden="true" focusable="false">@((MarkupString)Icons.Body("format_color_fill"))@if (Current is { } paper) { <path class="cm-chip" d="M120 0v-138.46h720V0H120Z" style="@($"fill:{paper}")" /> }</svg>
+            }
+        </BbButton>
+    </BbPopoverTrigger>
+    <BbPopoverContent Align="PopoverAlign.Start" Class="cm-panel bb-ours" OnContentReady="OnPanelReady" aria-label="@($"{Label} color")">
+        <span class="cm-lab">@Label</span>
+        @* tre schede una sotto l'altra: i colori pronti e i recenti (quadrati), il codice (HEX e R, G, B), le barre HSL *@
+        <div class="cm-card">
+            @* tutti i colori pronti insieme, 12 per riga: quattro righe di colori, dalla versione più chiara alla più scura
+               (ogni colonna è una scala dello stesso colore), una scala di grigi dal più chiaro al più scuro, poi nero, bianco
+               e il colore del tema (nessuna scelta) *@
+            <div class="cm-grid" role="group" aria-label="@($"{Label} colors")">
+                @for (var r = 0; r < Rows.Length; r++)
                 {
-                    var ch = i;
-                    <label class="cm-f">
-                        <span class="cm-field"><input class="cm-ch" inputmode="numeric" maxlength="3" spellcheck="false" autocomplete="off"
-                               aria-label="@($"{Label} color, {ChannelNames[ch]} (0 to 255)")" value="@Channel(ch)" @onchange="e => OnChannel(ch, e)" /></span>
-                        <span class="cm-f-l">@ChannelNames[ch][..1].ToUpperInvariant()</span>
-                    </label>
+                    var row = Rows[r];
+                    <div class="@(r == FirstGrayRow ? "cm-pal cm-pal-gap" : "cm-pal")" role="group" aria-label="@row.Label">
+                        @foreach (var (name, c) in row.Swatches)
+                        {
+                            <button type="button" class="@(string.Equals(c, Current, StringComparison.OrdinalIgnoreCase) ? "cm-c on" : "cm-c")"
+                                    style="@($"background:{c}")" title="@($"{name} {c}")" aria-label="@name" @onclick="() => PickReady(c)"></button>
+                        }
+                    </div>
                 }
+                <div class="cm-pal cm-pal-gap" role="group" aria-label="Black, white and theme color">
+                    @foreach (var (name, c) in Neutrals)
+                    {
+                        <button type="button" class="@(string.Equals(c, Current, StringComparison.OrdinalIgnoreCase) ? "cm-c on" : "cm-c")"
+                                style="@($"background:{c}")" title="@($"{name} {c}")" aria-label="@name" @onclick="() => PickReady(c)"></button>
+                    }
+                    <button type="button" class="@(Current is null ? "cm-c cm-auto on" : "cm-c cm-auto")" title="Theme color (auto)"
+                            aria-label="@($"{Label}: theme color")" @onclick="() => PickReady(null)"></button>
+                </div>
             </div>
-            @* le barre: tinta, saturazione, luminosità, ognuna con il suo valore da scrivere a mano; il pomello è pieno del colore che si ottiene *@
-            <div class="cm-card cw" @ref="wheelEl">
-                <div class="cw-row"><span class="cw-k">H</span><div class="cw-bar" data-k="h" tabindex="0" role="slider" aria-label="@($"{Label}: hue")" aria-valuemin="0" aria-valuemax="360"><span class="cw-knob"></span></div><input class="cw-val" data-k="h" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="@($"{Label}: hue, 0 to 360")" /></div>
-                <div class="cw-row"><span class="cw-k">S</span><div class="cw-bar" data-k="s" tabindex="0" role="slider" aria-label="@($"{Label}: saturation")" aria-valuemin="0" aria-valuemax="100"><span class="cw-knob"></span></div><input class="cw-val" data-k="s" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="@($"{Label}: saturation, 0 to 100")" /></div>
-                <div class="cw-row"><span class="cw-k">L</span><div class="cw-bar" data-k="l" tabindex="0" role="slider" aria-label="@($"{Label}: lightness")" aria-valuemin="0" aria-valuemax="100"><span class="cw-knob"></span></div><input class="cw-val" data-k="l" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="@($"{Label}: lightness, 0 to 100")" /></div>
-            </div>
-            <div class="cm-card">
-                <div class="cm-pal" role="group" aria-label="@($"{Label} colors")">
-                    @foreach (var c in Palette)
+            @if (Lib.RecentColors.Count > 0)
+            {
+                @* gli ultimi colori personalizzati (fuori dalla tavolozza), salvati appena scelti, in una riga sola (gli ultimi 12);
+                   quello in uso è cerchiato *@
+                <div class="cm-rec-l">Recent</div>
+                <div class="cm-pal cm-rec" role="group" aria-label="Recent colors">
+                    @foreach (var c in Lib.RecentColors)
                     {
                         <button type="button" class="@(string.Equals(c, Current, StringComparison.OrdinalIgnoreCase) ? "cm-c on" : "cm-c")"
                                 style="@($"background:{c}")" title="@c" aria-label="@c" @onclick="() => PickReady(c)"></button>
                     }
-                    @* in fondo la casella del colore del tema (nessuna scelta) *@
-                    <button type="button" class="@(Current is null ? "cm-c cm-auto on" : "cm-c cm-auto")" title="Theme color (auto)"
-                            aria-label="@($"{Label}: theme color")" @onclick="() => PickReady(null)"></button>
                 </div>
-                @if (Lib.RecentColors.Count > 0)
-                {
-                    @* gli ultimi colori personalizzati (fuori dalla tavolozza), salvati appena scelti; quello in uso è cerchiato *@
-                    <div class="cm-rec-l">Recent</div>
-                    <div class="cm-pal cm-rec" role="group" aria-label="Recent colors">
-                        @foreach (var c in Lib.RecentColors)
-                        {
-                            <button type="button" class="@(string.Equals(c, Current, StringComparison.OrdinalIgnoreCase) ? "cm-c on" : "cm-c")"
-                                    style="@($"background:{c}")" title="@c" aria-label="@c" @onclick="() => PickReady(c)"></button>
-                        }
-                    </div>
-                }
-            </div>
-            @if (LowContrast is { } ratio)
-            {
-                <span class="cm-warn" title="@($"Contrast {ratio:0.0}:1 (at least 4.5:1 reads well)")"><Icon Name="warning" /> Low contrast with the @(Ink ? "background" : "text")</span>
             }
         </div>
-    }
-</div>
+        @* il codice: esadecimale (il # è già davanti, uno scritto a mano si toglie da solo: vedi bfontb.js) e i tre canali RGB,
+           ognuno con il nome sotto; senza un colore scelto si legge, in grigio, quello del tema *@
+        <div class="@(Current is null ? "cm-card cm-code is-auto" : "cm-card cm-code")">
+            @* il contagocce, accanto al codice: un colore preso da qualunque punto dello schermo, anche fuori dal browser.
+               Dove c'è EyeDropper (Chrome, Edge) si apre quello. Safari non lo ha e non lascia a una pagina prendere colori fuori
+               dalla finestra: sopra l'icona c'è un vero campo colore trasparente, che apre i colori di macOS ("Mostra colori…",
+               con la lente di sistema). Il clic deve essere quello della persona, per questo è un campo e non un pulsante *@
+            <label class="cm-eye" title="Pick a color from the screen">
+                <Icon Name="colorize" />
+                <input type="color" class="cm-eye-in" aria-label="@($"{Label}: pick a color from the screen")" />
+            </label>
+            <label class="cm-f cm-f-hex">
+                <span class="cm-field"><span class="cm-hash" aria-hidden="true">#</span><input class="cm-hex" aria-label="@($"{Label} color, hexadecimal")"
+                       spellcheck="false" autocomplete="off" maxlength="7" value="@HexValue" @onchange="OnCode" /></span>
+                <span class="cm-f-l">Hex</span>
+            </label>
+            @for (var i = 0; i < 3; i++)
+            {
+                var ch = i;
+                <label class="cm-f">
+                    <span class="cm-field"><input class="cm-ch" inputmode="numeric" maxlength="3" spellcheck="false" autocomplete="off"
+                           aria-label="@($"{Label} color, {ChannelNames[ch]} (0 to 255)")" value="@Channel(ch)" @onchange="e => OnChannel(ch, e)" /></span>
+                    <span class="cm-f-l">@ChannelNames[ch][..1].ToUpperInvariant()</span>
+                </label>
+            }
+        </div>
+        @* le barre: tinta, saturazione, luminosità, ognuna con il suo valore da scrivere a mano; il pomello è pieno del colore che si ottiene *@
+        <div class="cm-card cw" @ref="wheelEl">
+            <div class="cw-row"><span class="cw-k">H</span><div class="cw-bar" data-k="h" tabindex="0" role="slider" aria-label="@($"{Label}: hue")" aria-valuemin="0" aria-valuemax="360"><span class="cw-knob"></span></div><input class="cw-val" data-k="h" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="@($"{Label}: hue, 0 to 360")" /></div>
+            <div class="cw-row"><span class="cw-k">S</span><div class="cw-bar" data-k="s" tabindex="0" role="slider" aria-label="@($"{Label}: saturation")" aria-valuemin="0" aria-valuemax="100"><span class="cw-knob"></span></div><input class="cw-val" data-k="s" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="@($"{Label}: saturation, 0 to 100")" /></div>
+            <div class="cw-row"><span class="cw-k">L</span><div class="cw-bar" data-k="l" tabindex="0" role="slider" aria-label="@($"{Label}: lightness")" aria-valuemin="0" aria-valuemax="100"><span class="cw-knob"></span></div><input class="cw-val" data-k="l" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="@($"{Label}: lightness, 0 to 100")" /></div>
+        </div>
+        @if (LowContrast is { } ratio)
+        {
+            <span class="cm-warn" title="@($"Contrast {ratio:0.0}:1 (at least 4.5:1 reads well)")"><Icon Name="error" /> Low contrast with the @(Ink ? "background" : "text")</span>
+        }
+    </BbPopoverContent>
+</BbPopover>
